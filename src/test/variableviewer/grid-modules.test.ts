@@ -9,7 +9,6 @@ import { ColumnLayout } from '../../variableviewer/grid/ColumnLayout'
 import { ViewportModel } from '../../variableviewer/grid/ViewportModel'
 import { ChunkCache } from '../../variableviewer/grid/ChunkCache'
 import { ScrollEngine } from '../../variableviewer/grid/ScrollEngine'
-import { SelectionModel } from '../../variableviewer/grid/SelectionModel'
 import { NavigationModel } from '../../variableviewer/grid/NavigationModel'
 
 // ── GridConfig ──────────────────────────────────────────────────
@@ -356,6 +355,70 @@ suite('ViewportModel', () => {
         expect(range.startCol).to.equal(0)
         expect(range.endRow).to.be.greaterThan(0)
         expect(range.endCol).to.be.greaterThan(0)
+    })
+
+    // rowTop is the only row-to-pixel conversion; scrollCellIntoView and hit-testing rely on it being 1-based
+    test('rowTop returns 0 for row 1 and steps by the row height', () => {
+        // Setup
+        const vm = new ViewportModel()
+
+        // Exercise
+        const tops = [1, 2, 11].map(row => vm.rowTop(row))
+
+        // Verify
+        expect(tops).to.deep.equal([0, 24, 240])
+    })
+
+    // Every pixel inside a row, including its first and last, must map back to that row
+    test('rowAtContentY maps every offset within a row to that 1-based row', () => {
+        // Setup
+        const vm = new ViewportModel()
+
+        // Exercise
+        const rows = [0, 23, 24, 47, 240].map(y => vm.rowAtContentY(y))
+
+        // Verify
+        expect(rows).to.deep.equal([1, 1, 2, 2, 11])
+    })
+
+    // Hit-testing: coordinates map to cells through resized columns, and points outside the grid
+    // clamp to the nearest row and column, which makes a drag past the edge stop there
+    const hitCases: ReadonlyArray<{ readonly name: string, readonly x: number, readonly y: number, readonly expected: { row: number, col: number } }> = [
+        { name: 'the content origin is cell (1,1)', x: 0, y: 0, expected: { row: 1, col: 1 } },
+        { name: 'inside the widened column 2', x: 100, y: 30, expected: { row: 2, col: 2 } },
+        { name: 'the last pixel of column 2 and of row 10', x: 279, y: 239, expected: { row: 10, col: 2 } },
+        { name: 'the first pixel of column 3; below the last row clamps to row 10', x: 280, y: 240, expected: { row: 10, col: 3 } },
+        { name: 'above and left of the grid clamps to (1,1)', x: -50, y: -50, expected: { row: 1, col: 1 } },
+        { name: 'far past the bottom-right clamps to the last cell', x: 10000, y: 10000, expected: { row: 10, col: 5 } }
+    ]
+
+    for (const c of hitCases) {
+        test(`cellAtContentPoint: ${c.name}`, () => {
+            // Setup: 10 rows x 5 columns, column 2 widened from 80 to 200 px
+            const vm = new ViewportModel()
+            vm.setDimensions(10, 5)
+            const layout = new ColumnLayout()
+            layout.computeWidths(5)
+            layout.setWidth(1, 200)
+
+            // Exercise
+            const cell = vm.cellAtContentPoint(c.x, c.y, layout)
+
+            // Verify
+            expect(cell).to.deep.equal(c.expected)
+        })
+    }
+
+    // The two conversions must agree, or a click would select a different row than the one scrolled to
+    test('rowAtContentY(rowTop(r)) round-trips to r', () => {
+        // Setup
+        const vm = new ViewportModel()
+
+        // Exercise
+        const roundTripped = [1, 5, 1000].map(row => vm.rowAtContentY(vm.rowTop(row)))
+
+        // Verify
+        expect(roundTripped).to.deep.equal([1, 5, 1000])
     })
 })
 
@@ -844,69 +907,6 @@ suite('ScrollEngine', () => {
     })
 })
 
-// ── SelectionModel ──────────────────────────────────────────────
-
-suite('SelectionModel', () => {
-    test('initially no cell selected', () => {
-        // Setup
-        const model = new SelectionModel()
-
-        // Exercise
-        const selected = model.getSelected()
-        const isSelected = model.isSelected(1, 1)
-
-        // Verify
-        expect(selected).to.be.null
-        expect(isSelected).to.be.false
-    })
-
-    test('select stores cell coordinates', () => {
-        // Setup
-        const model = new SelectionModel()
-
-        // Exercise
-        model.select(3, 5)
-        const selected = model.getSelected()
-        const isSelectedCorrect = model.isSelected(3, 5)
-        const isSelectedWrong = model.isSelected(3, 4)
-
-        // Verify
-        expect(selected).to.deep.equal({ row: 3, col: 5 })
-        expect(isSelectedCorrect).to.be.true
-        expect(isSelectedWrong).to.be.false
-    })
-
-    test('clear removes selection', () => {
-        // Setup
-        const model = new SelectionModel()
-        model.select(1, 1)
-
-        // Exercise
-        model.clear()
-        const selected = model.getSelected()
-        const isSelected = model.isSelected(1, 1)
-
-        // Verify
-        expect(selected).to.be.null
-        expect(isSelected).to.be.false
-    })
-
-    test('select replaces previous selection', () => {
-        // Setup
-        const model = new SelectionModel()
-        model.select(1, 1)
-
-        // Exercise
-        model.select(2, 3)
-        const selected = model.getSelected()
-        const oldSelected = model.isSelected(1, 1)
-
-        // Verify
-        expect(selected).to.deep.equal({ row: 2, col: 3 })
-        expect(oldSelected).to.be.false
-    })
-})
-
 // ── NavigationModel ─────────────────────────────────────────────
 
 suite('NavigationModel', () => {
@@ -957,7 +957,9 @@ suite('NavigationModel', () => {
         expect(result).to.deep.equal({ row: 3, col: 1 })
     })
 
-    test('ArrowDown at last row returns null', () => {
+    // At the edge a navigation key returns the current cell rather than null, so the caller can tell
+    // "handled but can't move" (block the browser default, keep the cell in view) from "not a navigation key"
+    test('ArrowDown at last row returns the current cell', () => {
         // Setup
         const position = { row: 10, col: 2 }
 
@@ -965,10 +967,10 @@ suite('NavigationModel', () => {
         const result = nav.computeMove('ArrowDown', position, dims, false)
 
         // Verify
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 10, col: 2 })
     })
 
-    test('ArrowUp at first row returns null', () => {
+    test('ArrowUp at first row returns the current cell', () => {
         // Setup
         const position = { row: 1, col: 2 }
 
@@ -976,10 +978,10 @@ suite('NavigationModel', () => {
         const result = nav.computeMove('ArrowUp', position, dims, false)
 
         // Verify
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 1, col: 2 })
     })
 
-    test('ArrowRight at last column returns null', () => {
+    test('ArrowRight at last column returns the current cell', () => {
         // Setup
         const position = { row: 3, col: 5 }
 
@@ -987,10 +989,10 @@ suite('NavigationModel', () => {
         const result = nav.computeMove('ArrowRight', position, dims, false)
 
         // Verify
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 5 })
     })
 
-    test('ArrowLeft at first column returns null', () => {
+    test('ArrowLeft at first column returns the current cell', () => {
         // Setup
         const position = { row: 3, col: 1 }
 
@@ -998,9 +1000,10 @@ suite('NavigationModel', () => {
         const result = nav.computeMove('ArrowLeft', position, dims, false)
 
         // Verify
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 1 })
     })
 
+    // Only keys that aren't navigation keys return null, so they reach the browser and VS Code
     test('unrecognized key returns null', () => {
         // Setup
         const position = { row: 3, col: 2 }
@@ -1037,29 +1040,29 @@ suite('NavigationModel', () => {
         expect(result).to.deep.equal({ row: 3, col: 1 })
     })
 
-    // Ctrl+Arrow at the boundary it would jump to returns null
-    test('Ctrl+ArrowDown at last row returns null', () => {
+    // Ctrl+Arrow already at the boundary it would jump to returns the current cell, still a handled key
+    test('Ctrl+ArrowDown at last row returns the current cell', () => {
         const position = { row: 10, col: 2 }
         const result = nav.computeMove('ArrowDown', position, dims, true)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 10, col: 2 })
     })
 
-    test('Ctrl+ArrowUp at first row returns null', () => {
+    test('Ctrl+ArrowUp at first row returns the current cell', () => {
         const position = { row: 1, col: 2 }
         const result = nav.computeMove('ArrowUp', position, dims, true)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 1, col: 2 })
     })
 
-    test('Ctrl+ArrowRight at last column returns null', () => {
+    test('Ctrl+ArrowRight at last column returns the current cell', () => {
         const position = { row: 3, col: 5 }
         const result = nav.computeMove('ArrowRight', position, dims, true)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 5 })
     })
 
-    test('Ctrl+ArrowLeft at first column returns null', () => {
+    test('Ctrl+ArrowLeft at first column returns the current cell', () => {
         const position = { row: 3, col: 1 }
         const result = nav.computeMove('ArrowLeft', position, dims, true)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 1 })
     })
 
     // Home/End navigates within the current row
@@ -1075,16 +1078,16 @@ suite('NavigationModel', () => {
         expect(result).to.deep.equal({ row: 3, col: 5 })
     })
 
-    test('Home at first column returns null', () => {
+    test('Home at first column returns the current cell', () => {
         const position = { row: 3, col: 1 }
         const result = nav.computeMove('Home', position, dims, false)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 1 })
     })
 
-    test('End at last column returns null', () => {
+    test('End at last column returns the current cell', () => {
         const position = { row: 3, col: 5 }
         const result = nav.computeMove('End', position, dims, false)
-        expect(result).to.be.null
+        expect(result).to.deep.equal({ row: 3, col: 5 })
     })
 
     // Ctrl+Home/End jumps to the grid corner

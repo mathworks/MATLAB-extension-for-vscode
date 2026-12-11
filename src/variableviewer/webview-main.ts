@@ -4,6 +4,7 @@
 
 import { PanelHost } from './webview-host'
 import { VVWebviewToExt, GridViewState } from './types'
+import { configureWebviewLocalization } from '../webview/configureL10n'
 
 declare function acquireVsCodeApi (): {
     postMessage: (msg: VVWebviewToExt) => void
@@ -11,5 +12,6 @@ declare function acquireVsCodeApi (): {
     setState: (state: GridViewState | null) => void
 }
 
+configureWebviewLocalization()
 const host = new PanelHost(acquireVsCodeApi())
 host.init()

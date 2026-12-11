@@ -2,6 +2,10 @@ out
 dist
 node_modules
 .vscode-test/
+.vscode-test-web/
 .s
 *.vsix
 .scannerwork
+package.nls.qps-ploc.json
+l10n/bundle.l10n.qps-ploc.json
+loc/

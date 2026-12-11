@@ -4,3 +4,6 @@
 [submodule "syntaxes"]
 	path = syntaxes
 	url = https://github.com/mathworks/MATLAB-Language-grammar.git
+[submodule "live-script-renderer"]
+	path = live-script-renderer
+	url = https://github.com/mathworks/live-script-renderer.git

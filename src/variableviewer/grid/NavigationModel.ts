@@ -1,6 +1,6 @@
 // Copyright 2026 The MathWorks, Inc.
 
-import { CellCoord } from './SelectionModel'
+import { MatlabCellCoord } from '../types'
 
 /** Computes the target cell for keyboard navigation within grid bounds. */
 export class NavigationModel {
@@ -13,12 +13,13 @@ export class NavigationModel {
     /**
      * Computes the new cell coordinate after a key press, clamped to grid boundaries.
      * @param key - The keyboard event key string (e.g. 'ArrowDown', 'Home', 'PageDown').
-     * @param currentCell - The currently selected cell coordinate (1-based).
+     * @param currentCell - The current active cell coordinate (1-based).
      * @param gridDimensions - Tuple of [totalRows, totalCols] defining the grid bounds.
      * @param ctrlKey - Whether Ctrl (or Cmd on macOS) is held.
-     * @returns The new cell coordinate to navigate to, or null if the key is unrecognized or movement is at a boundary.
+     * @returns The new cell coordinate; the current cell when a navigation key can't move (at the edge of
+     * the grid), so callers can still block the browser default; or null if the key isn't a navigation key.
      */
-    computeMove (key: string, currentCell: CellCoord, gridDimensions: [number, number], ctrlKey: boolean): CellCoord | null {
+    computeMove (key: string, currentCell: MatlabCellCoord, gridDimensions: [number, number], ctrlKey: boolean): MatlabCellCoord | null {
         const [numRows, numCols] = gridDimensions
         let { row, col } = currentCell
 
@@ -51,7 +52,6 @@ export class NavigationModel {
                 return null
         }
 
-        if (row === currentCell.row && col === currentCell.col) return null
         return { row, col }
     }
 }

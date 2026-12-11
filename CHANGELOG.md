@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.17] - 2026-12-15
+
+### Added
+- Support for previewing plain text live scripts (.m). Open the preview from the editor title bar or using the Open Preview or Open Preview to the Side command.
+- Support for basic MATLAB editing in Visual Studio Code for the Web
+
 ## [1.3.16] - 2026-11-12
 
 ### Fixed

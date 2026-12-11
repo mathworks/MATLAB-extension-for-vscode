@@ -17,6 +17,7 @@ const serverCmd = shouldClean ? 'npm run project-install-clean' : 'npm run proje
 
 const projectRoot = path.resolve(__dirname, '..')
 const serverPath = path.join(projectRoot, 'server')
+const rendererPath = path.join(projectRoot, 'live-script-renderer')
 
 try {
     // Install main dependencies
@@ -36,6 +37,19 @@ try {
     console.log(`Installing dependencies for MATLAB language server at ${serverPath}...`)
     execSync(serverCmd, {
         cwd: serverPath,
+        stdio: 'inherit'
+    })
+
+    // Check to make sure renderer directory exists
+    if (!fs.existsSync(rendererPath)) {
+        console.error(`Directory not found: ${rendererPath}`)
+        process.exit(1)
+    }
+
+    // Install Live Script renderer dependencies
+    console.log(`Installing dependencies for Live Script renderer at ${rendererPath}...`)
+    execSync(cmd, {
+        cwd: rendererPath,
         stdio: 'inherit'
     })
 
