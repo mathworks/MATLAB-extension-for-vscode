@@ -5,7 +5,7 @@ import BaseService from '../services/BaseService'
 import { Notifier } from '../commandwindow/MultiClientNotifier'
 import { MVM, MatlabMVMConnectionState } from '../commandwindow/MVM'
 import Notification from '../notifications/Notifications'
-import { WorkspaceVariable, WorkspaceColumn, SavedState, ExtToWebview } from './types'
+import { WorkspaceVariable, WorkspaceColumn, SavedState, ExtToWebview, WorkspaceRowMenuContext, OPEN_SELECTION_COMMAND } from './types'
 import { WorkspaceVariableSummary } from '../variableviewer/types'
 import TelemetryLogger from '../services/telemetry/TelemetryLogger'
 import { WSB_MINIMUM_RELEASE, getUnsupportedHtml, getDisconnectedHtml, getWebviewHtml } from './templates'
@@ -21,21 +21,59 @@ const PRIME_THROTTLE_MS = 300
 
 const MAX_VARS_SETTING_ID = 'MATLAB.maximumWorkspaceVariables'
 const SORT_METHOD_SETTING_ID = 'MATLAB.workspaceSortMethod'
-const MAX_VARS_BUTTON_TEXT = 'Change Maximum Variable Count'
-const MAX_VARIABLES_MESSAGE_TEMPLATE =
-    'The MATLAB workspace contains {currentCount} variables, which exceeds the maximum ' +
-    'number of variables to display in the Workspace panel ({maxVariables}).'
+const MAX_VARS_BUTTON_TEXT = vscode.l10n.t({
+    message: 'Change Maximum Variable Count',
+    comment: 'Button label that opens the setting for how many workspace variables the Workspace panel displays.'
+})
 
 const WSB_STATE_KEY = 'wsb-state'
+
+// Each Variable Viewer is its own webview, so opening many at once costs real memory. Above this many, the user is asked first
+export const OPEN_WITHOUT_ASKING_LIMIT = 30
+
+// A delete confirmation lists at most this many names before "and N more", so a long list stays readable
+const DELETE_CONFIRMATION_NAME_LIMIT = 10
 
 // Shown immediately on webview load before the server sends column metadata.
 // Order must match the server's GetVisibleColumns response: Name, Value, Size, Class.
 const DEFAULT_COLUMNS: WorkspaceColumn[] = [
-    { name: 'Name', label: 'Name', sortable: true, resizable: true },
-    { name: 'Value', label: 'Value', sortable: false, resizable: true },
-    { name: 'Size', label: 'Size', sortable: true, resizable: true },
-    { name: 'Class', label: 'Class', sortable: true, resizable: true }
-]
+    {
+        name: 'Name',
+        label: vscode.l10n.t({
+            message: 'Name',
+            comment: 'Workspace Browser column header for a MATLAB variable name.'
+        }),
+        sortable: true,
+        resizable: true
+    },
+    {
+        name: 'Value',
+        label: vscode.l10n.t({
+            message: 'Value',
+            comment: 'Workspace Browser column header for a MATLAB variable value.'
+        }),
+        sortable: false,
+        resizable: true
+    },
+    {
+        name: 'Size',
+        label: vscode.l10n.t({
+            message: 'Size',
+            comment: 'Workspace Browser column header for the dimensions of a MATLAB variable.'
+        }),
+        sortable: true,
+        resizable: true
+    },
+    {
+        name: 'Class',
+        label: vscode.l10n.t({
+            message: 'Class',
+            comment: 'Workspace Browser column header for the MATLAB data type of a variable, such as double, string, or table.'
+        }),
+        sortable: true,
+        resizable: true
+    }
+] as const;
 
 export default class WorkspaceBrowserProvider extends BaseService implements vscode.WebviewViewProvider {
     private readonly workspaceRefreshedEmitter = new vscode.EventEmitter<WorkspaceVariableSummary[]>()
@@ -131,9 +169,18 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
                 if (context?.varName == null) return
                 this.postToWebview({ type: 'focusNameInput', variable: context.varName })
             }),
-            vscode.commands.registerCommand('matlab.wsb.deleteVariable', (context: { varName: string } | undefined) => {
+            // With several rows selected, the menu context carries the selection and the command goes back through the
+            // webview, which owns the selection and knows about all-variables mode.
+            vscode.commands.registerCommand('matlab.wsb.deleteVariable', (context: WorkspaceRowMenuContext | undefined) => {
                 if (context?.varName == null) return
-                void this.handleDeleteVariable(context.varName)
+                if (context.wsbMultiSelect === true) {
+                    this.postToWebview({ type: 'deleteSelection' })
+                    return
+                }
+                void this.handleDeleteVariables([context.varName])
+            }),
+            vscode.commands.registerCommand(OPEN_SELECTION_COMMAND, () => {
+                this.postToWebview({ type: 'openSelection' })
             }),
             vscode.commands.registerCommand('matlab.wsb.sortAscending', (context: { columnName: string }) => {
                 this.postToWebview({ type: 'sortFromContextMenu', column: context.columnName, direction: 'asc' })
@@ -306,7 +353,7 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
             const colName = String(col.column ?? col.name ?? col.Name ?? '')
             return {
                 name: colName,
-                label: String(col.label ?? col.Label ?? colName),
+                label: WorkspaceBrowserProvider.getColumnLabel(colName, String(col.label ?? col.Label ?? colName)),
                 sortable: colName !== 'Value',
                 resizable: true
             }
@@ -392,8 +439,20 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
             case 'renameVariable':
                 void this.handleRenameVariable(msg.variable as string, msg.newName as string)
                 break
-            case 'deleteVariable':
-                void this.handleDeleteVariable(msg.variable as string)
+            case 'deleteVariables':
+                void this.handleDeleteVariables(msg.variables as string[])
+                break
+            case 'deleteAllVariables':
+                void this.handleDeleteAllVariables()
+                break
+            case 'openVariables':
+                void this.handleOpenVariables(msg.variables as string[])
+                break
+            case 'openAllVariables':
+                void this.handleOpenVariables(this.allVariableNames())
+                break
+            case 'copyAllVariableNames':
+                void vscode.env.clipboard.writeText(this.allVariableNames().join('\t'))
                 break
             case 'stateChanged':
                 this.handleStateChanged(msg.state as SavedState)
@@ -436,7 +495,7 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
             await this.mvm.getReadyPromise()
         } catch {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbEditValue', result: 'notReady' } })
-            this.postToWebview({ type: 'operationError', operation: 'editValue', variable, message: 'MATLAB is not ready' })
+            this.postToWebview({ type: 'operationError', operation: 'editValue', variable, message: vscode.l10n.t('MATLAB is not ready') })
             return
         }
 
@@ -462,8 +521,11 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
     private async handleRenameVariable (oldName: string, newName: string): Promise<void> {
         if (!WorkspaceBrowserProvider.isValidMatlabIdentifier(newName)) {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbRenameVariable', result: 'invalidName' } })
-            const message = `'${newName}' is not a valid MATLAB variable name. ` +
-                'Names must begin with a letter, contain only letters/digits/underscores, and not exceed 2048 characters.'
+            const message = vscode.l10n.t({
+                message: '\'{variableName}\' is not a valid MATLAB variable name. Names must begin with a letter, contain only letters/digits/underscores, and not exceed 2048 characters.',
+                args: { variableName: newName },
+                comment: 'The identifier rules describe MATLAB syntax and should not be localized into language-specific identifier rules.'
+            })
             this.postToWebview({ type: 'operationError', operation: 'rename', variable: oldName, message })
             this.showMatlabError('rename', message)
             return
@@ -472,7 +534,10 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
         // Client-side duplicate check against cached workspace state
         if (this.cachedRows?.some((row: WorkspaceVariable) => row.name === newName) === true) {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbRenameVariable', result: 'duplicate' } })
-            const message = `A variable named "${newName}" already exists`
+            const message = vscode.l10n.t(
+                'A variable named "{variableName}" already exists',
+                { variableName: newName }
+            )
             this.postToWebview({ type: 'operationError', operation: 'rename', variable: oldName, message })
             this.showMatlabError('rename', message)
             return
@@ -482,7 +547,7 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
             await this.mvm.getReadyPromise()
         } catch {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbRenameVariable', result: 'notReady' } })
-            this.postToWebview({ type: 'operationError', operation: 'rename', variable: oldName, message: 'MATLAB is not ready' })
+            this.postToWebview({ type: 'operationError', operation: 'rename', variable: oldName, message: vscode.l10n.t('MATLAB is not ready') })
             return
         }
 
@@ -505,15 +570,65 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
         }
     }
 
-    // Delete a variable from the active workspace after user confirms via dialog
-    private async handleDeleteVariable (variable: string): Promise<void> {
-        const confirmation = await vscode.window.showWarningMessage(
-            `Delete variable "${variable}" from the workspace?`,
-            { modal: true },
-            'Delete'
-        )
-        if (confirmation !== 'Delete') {
+    // Deletes the variables with one clear after one confirmation. The list is
+    // fixed before the dialog opens, so a variable created meanwhile is not cleared.
+    private async handleDeleteVariables (variables: string[]): Promise<void> {
+        if (variables.length === 0) return
+        // MATLAB never reports a name that fails this, so a failure means the message didn't come
+        // from MATLAB's data; refusing it keeps the name from ever becoming code
+        if (!variables.every((name: string) => WorkspaceBrowserProvider.isValidMatlabIdentifier(name))) {
+            this.postToWebview({ type: 'deleteCancelled' })
+            return
+        }
+        const quoted = variables.map((name: string) => `'${name}'`).join(',')
+        await this.confirmAndClear(WorkspaceBrowserProvider.formatDeleteConfirmation(variables), `clear(${quoted});`, variables[0])
+    }
+
+    // Plain clear: only the variables in the active workspace, not functions, MEX files or globals as `clear all` would
+    private async handleDeleteAllVariables (): Promise<void> {
+        const message = vscode.l10n.t({
+            message: 'Delete all {variableCount} variables from the workspace?',
+            args: { variableCount: this.numRows.toLocaleString('en-US') },
+            comment: 'Confirmation dialog message. Deletes every variable in the MATLAB workspace, including ones the Workspace panel does not display.'
+        })
+        await this.confirmAndClear(message, 'clear;', '')
+    }
+
+    static formatDeleteConfirmation (variables: string[]): string {
+        // Same message and argument name as master's single-variable delete, so its existing translation is reused
+        if (variables.length === 1) {
+            return vscode.l10n.t(
+                'Delete variable "{variableName}" from the workspace?',
+                { variableName: variables[0] }
+            )
+        }
+        const listed = variables.slice(0, DELETE_CONFIRMATION_NAME_LIMIT).join(', ')
+        const more = variables.length - DELETE_CONFIRMATION_NAME_LIMIT
+        // Separate whole sentences rather than an appended suffix, since word order around the list differs between languages
+        if (more > 0) {
+            return vscode.l10n.t({
+                message: 'Delete {variableCount} variables from the workspace: {variableList} and {moreCount} more?',
+                args: { variableCount: variables.length, variableList: listed, moreCount: more },
+                comment: 'Confirmation dialog message. {variableList} is a comma-separated list of the first MATLAB variable names; {moreCount} is how many selected variables are not listed.'
+            })
+        }
+        return vscode.l10n.t({
+            message: 'Delete {variableCount} variables from the workspace: {variableList}?',
+            args: { variableCount: variables.length, variableList: listed },
+            comment: 'Confirmation dialog message. {variableList} is a comma-separated list of the selected MATLAB variable names.'
+        })
+    }
+
+    // `errorVariable` names the row an operationError refers to, as the single delete always did
+    private async confirmAndClear (message: string, command: string, errorVariable: string): Promise<void> {
+        const deleteButton = vscode.l10n.t({
+            message: 'Delete',
+            comment: 'Confirmation dialog button. Deletes the selected MATLAB workspace variable.'
+        })
+        const confirmation = await vscode.window.showWarningMessage(message, { modal: true }, deleteButton)
+        if (confirmation !== deleteButton) {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbDeleteVariable', result: 'cancelled' } })
+            this.postToWebview({ type: 'deleteCancelled' })
             return
         }
 
@@ -521,26 +636,55 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
             await this.mvm.getReadyPromise()
         } catch {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbDeleteVariable', result: 'notReady' } })
-            this.postToWebview({ type: 'operationError', operation: 'delete', variable, message: 'MATLAB is not ready' })
+            this.postToWebview({ type: 'operationError', operation: 'delete', variable: errorVariable, message: vscode.l10n.t('MATLAB is not ready') })
             return
         }
 
         try {
-            const response = await this.evalInWorkspace(`clear('${variable}');`)
+            const response = await this.evalInWorkspace(command)
             if ('error' in response) {
                 this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbDeleteVariable', result: 'error' } })
-                const message = this.extractErrorMessage(response.error)
-                this.postToWebview({ type: 'operationError', operation: 'delete', variable, message })
-                this.showMatlabError('delete', message)
+                const errorMessage = this.extractErrorMessage(response.error)
+                this.postToWebview({ type: 'operationError', operation: 'delete', variable: errorVariable, message: errorMessage })
+                this.showMatlabError('delete', errorMessage)
             } else {
                 this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbDeleteVariable', result: 'success' } })
             }
         } catch (e: unknown) {
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbDeleteVariable', result: 'error' } })
-            const message = e instanceof Error ? e.message : String(e)
-            this.postToWebview({ type: 'operationError', operation: 'delete', variable, message })
-            this.showMatlabError('delete', message)
+            const errorMessage = e instanceof Error ? e.message : String(e)
+            this.postToWebview({ type: 'operationError', operation: 'delete', variable: errorVariable, message: errorMessage })
+            this.showMatlabError('delete', errorMessage)
         }
+    }
+
+    // Opens in display order, one at a time, so the tabs appear top to bottom. Asks first above OPEN_WITHOUT_ASKING_LIMIT
+    private async handleOpenVariables (variables: string[]): Promise<void> {
+        if (variables.length === 0) return
+        if (variables.length > OPEN_WITHOUT_ASKING_LIMIT) {
+            const openButton = vscode.l10n.t({
+                message: 'Open',
+                comment: 'Confirmation dialog button. Opens every selected variable in the Variable Viewer.'
+            })
+            const answer = await vscode.window.showWarningMessage(
+                vscode.l10n.t(
+                    'You are about to open more than {limit} variables. Opening many variables at once can use a large amount of memory and make MATLAB less responsive. Do you want to continue opening {variableCount} variables?',
+                    { limit: OPEN_WITHOUT_ASKING_LIMIT, variableCount: variables.length }
+                ),
+                { modal: true },
+                openButton
+            )
+            if (answer !== openButton) return
+        }
+        for (const name of variables) {
+            await vscode.commands.executeCommand('matlab.openVariableViewer', name)
+        }
+    }
+
+    // Every variable, including those hidden by the display limit, in the browser's sort order. Used when every variable is selected
+    private allVariableNames (): string[] {
+        if (this.cachedRows == null) return []
+        return this.sortRows(this.cachedRows).map((row: WorkspaceVariable) => row.name)
     }
 
     // Persist UI state (column widths, sort preferences) to workspace storage.
@@ -676,9 +820,10 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
         if (this.numRows > max && !this.maxVarsMessageShown) {
             this.maxVarsMessageShown = true
             this.telemetryLogger.logEvent({ eventKey: 'ML_VS_CODE_ACTIONS', data: { action_type: 'wsbTruncationShown', result: '' } })
-            const message = MAX_VARIABLES_MESSAGE_TEMPLATE
-                .replace('{currentCount}', this.numRows.toString())
-                .replace('{maxVariables}', max.toString())
+            const message = vscode.l10n.t(
+                'The MATLAB workspace contains {workspaceVariables} variables, which exceeds the maximum number of variables to display in the Workspace panel ({maxWorkspaceVariable}).',
+                { workspaceVariables: this.numRows, maxWorkspaceVariable: max }
+            )
 
             void vscode.window.showInformationMessage(message, MAX_VARS_BUTTON_TEXT)
                 .then((selection: string | undefined) => {
@@ -709,13 +854,27 @@ export default class WorkspaceBrowserProvider extends BaseService implements vsc
     }
 
     // Shows a persistent toast notification so the user knows why an operation failed.
-    // The operation prefix provides context since toasts appear globally in VS Code.
-    private showMatlabError (operation: string, message: string): void {
-        const prefix = operation === 'editValue'
-            ? 'Edit failed'
-            : operation === 'rename'
-                ? 'Rename failed'
-                : 'Delete failed'
-        void vscode.window.showErrorMessage(`${prefix}: ${message}`)
+    private showMatlabError (operation: 'editValue' | 'rename' | 'delete', errorMessage: string): void {
+        switch (operation) {
+            case 'editValue':
+                void vscode.window.showErrorMessage(vscode.l10n.t(
+                    'Edit failed: {errorMessage}', { errorMessage }
+                ))
+                break
+            case 'rename':
+                void vscode.window.showErrorMessage(vscode.l10n.t(
+                    'Rename failed: {errorMessage}', { errorMessage }
+                ))
+                break
+            case 'delete':
+                void vscode.window.showErrorMessage(vscode.l10n.t(
+                    'Delete failed: {errorMessage}', { errorMessage }
+                ))
+                break
+        }
+    }
+
+    private static getColumnLabel (columnName: string, fallback: string): string {
+        return DEFAULT_COLUMNS.find(column => column.name === columnName)?.label ?? fallback;
     }
 }

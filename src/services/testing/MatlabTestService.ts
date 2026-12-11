@@ -22,7 +22,7 @@ export default class MatlabTestService extends BaseService {
     ) {
         super()
 
-        this.controller = vscode.tests.createTestController('matlab-tests', 'MATLAB Tests')
+        this.controller = vscode.tests.createTestController('matlab-tests', vscode.l10n.t('MATLAB Tests'))
         this.own(this.controller)
 
         void vscode.commands.executeCommand('setContext', 'matlab.testing.isActive', true)

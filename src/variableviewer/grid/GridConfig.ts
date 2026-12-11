@@ -2,9 +2,9 @@
 
 /** Tunable parameters that control the virtual grid's layout, chunking, and scrolling behavior. */
 export interface GridConfig {
-    /** Number of rows per data chunk fetched from the server. */
+    /** Number of rows per data chunk fetched from the server. Also sent to MATLAB as the page height. */
     readonly chunkRows: number
-    /** Number of columns per data chunk fetched from the server. */
+    /** Number of columns per data chunk fetched from the server. Also sent to MATLAB as the page width. */
     readonly chunkCols: number
     /** Maximum age in milliseconds before a pending chunk request is considered stale. */
     readonly chunkTimeoutMs: number

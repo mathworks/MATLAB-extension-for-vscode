@@ -1,12 +1,12 @@
 {
 	"name": "language-matlab",
-	"displayName": "MATLAB",
-	"description": "Edit MATLAB code with syntax highlighting, linting, navigation support, and more",
+	"displayName": "%displayName%",
+	"description": "%description%",
 	"icon": "public/L-Membrane_RGB_128x128.png",
 	"license": "MIT",
-	"version": "1.3.16",
+	"version": "1.3.17",
 	"engines": {
-		"vscode": "^1.67.0"
+		"vscode": "^1.73.0"
 	},
 	"publisher": "MathWorks",
 	"author": {
@@ -27,186 +27,278 @@
 		"onTerminalProfile:matlab.terminal-profile"
 	],
 	"main": "./out/extension.js",
+	"browser": "./out/web/extension.js",
+	"l10n": "./l10n",
 	"capabilities": {
 		"untrustedWorkspaces": {
 			"supported": "limited",
-			"description": "MATLAB language server cannot run in an untrusted workspace.",
-			"restrictedConfigurations": ["MATLAB.installPath"]
+			"description": "%capabilities.untrustedWorkspaces.description%",
+			"restrictedConfigurations": [
+				"MATLAB.installPath"
+			]
+		},
+		"virtualWorkspaces": {
+			"supported": "limited",
+			"description": "%capabilities.virtualWorkspaces.description%"
 		}
 	},
 	"contributes": {
 		"commands": [
 			{
 				"command": "matlab.changeMatlabConnection",
-				"title": "MATLAB: Change MATLAB Connection"
+				"title": "%matlab.changeMatlabConnection.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.runFile",
-				"title": "MATLAB: Run File",
+				"title": "%matlab.runFile.title%",
 				"icon": "$(play)",
-				"when": "!matlab.isDebugging"
+				"when": "!matlab.isDebugging",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.runSection",
-				"title": "MATLAB: Run Current Section",
+				"title": "%matlab.runSection.title%",
 				"icon": "$(play)",
-				"when": "!matlab.isDebugging"
+				"when": "!matlab.isDebugging",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.runSelection",
-				"title": "MATLAB: Run Current Selection",
+				"title": "%matlab.runSelection.title%",
 				"icon": "$(play)",
-				"when": "!matlab.isDebugging"
+				"when": "!matlab.isDebugging",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.openCommandWindow",
-				"title": "MATLAB: Open Command Window",
-				"icon": "$(output)"
+				"title": "%matlab.openCommandWindow.title%",
+				"icon": "$(output)",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.interrupt",
-				"title": "MATLAB: Interrupt"
+				"title": "%matlab.interrupt.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.addFolderToPath",
-				"title": "Selected Folder"
+				"title": "%matlab.addFolderToPath.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.addFolderAndSubfoldersToPath",
-				"title": "Selected Folder and Subfolders"
+				"title": "%matlab.addFolderAndSubfoldersToPath.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.changeDirectory",
-				"title": "MATLAB: Change current directory"
+				"title": "%matlab.changeDirectory.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.enableSignIn",
-				"title": "MATLAB: Manage Sign In Options"
+				"title": "%matlab.enableSignIn.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.openFile",
-				"title": "MATLAB: Open File"
+				"title": "%matlab.openFile.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.resetDeprecationPopups",
-				"title": "MATLAB: Reset Deprecation Warning Popups"
+				"title": "%matlab.resetDeprecationPopups.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.showLanguageServerOutput",
-				"title": "MATLAB: Show Language Server Output"
+				"title": "%matlab.showLanguageServerOutput.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.wsb.editValue",
-				"title": "Edit Value"
+				"title": "%matlab.wsb.editValue.title%",
+				"enablement": "!isWeb && !wsbMultiSelect"
 			},
 			{
 				"command": "matlab.wsb.deleteVariable",
-				"title": "Delete"
+				"title": "%matlab.wsb.deleteVariable.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.wsb.renameVariable",
-				"title": "Rename"
+				"title": "%matlab.wsb.renameVariable.title%",
+				"enablement": "!isWeb && !wsbMultiSelect"
 			},
 			{
 				"command": "matlab.wsb.sortAscending",
-				"title": "Sort Ascending"
+				"title": "%matlab.wsb.sortAscending.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.wsb.sortDescending",
-				"title": "Sort Descending"
+				"title": "%matlab.wsb.sortDescending.title%",
+				"enablement": "!isWeb"
+			},
+			{
+				"command": "matlab.variableViewer.copy",
+				"title": "%matlab.variableViewer.copy.title%",
+				"enablement": "!isWeb"
+			},
+			{
+				"command": "matlab.variableViewer.copyAsExpression",
+				"title": "%matlab.variableViewer.copyAsExpression.title%",
+				"enablement": "!isWeb"
+			},
+			{
+				"command": "matlab.variableViewer.selectAll",
+				"title": "%matlab.variableViewer.selectAll.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.openVariableViewer",
-				"title": "Open Variable"
-      },
-      {
+				"title": "%matlab.openVariableViewer.title%",
+				"enablement": "!isWeb"
+			},
+			{
 				"command": "matlab.project.open",
-				"title": "MATLAB: Open Project..."
+				"title": "%matlab.project.open.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.project.close",
-				"title": "MATLAB: Close Project",
-				"enablement": "matlab.project.isOpen"
+				"title": "%matlab.project.close.title%",
+				"enablement": "!isWeb && matlab.project.isOpen"
 			},
 			{
 				"command": "matlab.project.new",
-				"title": "MATLAB: New Project..."
+				"title": "%matlab.project.new.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.project.actions",
-				"title": "MATLAB: Project Actions..."
+				"title": "%matlab.project.actions.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.runAllTests",
-				"title": "MATLAB: Run All Tests"
+				"title": "%matlab.testing.runAllTests.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.discoverTests",
-				"title": "MATLAB: Discover Tests"
+				"title": "%matlab.testing.discoverTests.title%",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.addTestFolder",
-				"title": "Add Test Folder",
-				"category": "MATLAB",
-				"icon": "$(new-folder)"
+				"title": "%matlab.testing.addTestFolder.title%",
+				"category": "%matlab.command.category%",
+				"icon": "$(new-folder)",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.addTestFile",
-				"title": "Add Test File",
-				"category": "MATLAB",
-				"icon": "$(new-file)"
+				"title": "%matlab.testing.addTestFile.title%",
+				"category": "%matlab.command.category%",
+				"icon": "$(new-file)",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.removeTestItem",
-				"title": "Remove Test",
-				"icon": "$(trash)"
+				"title": "%matlab.testing.removeTestItem.title%",
+				"icon": "$(trash)",
+				"enablement": "!isWeb"
 			},
 			{
 				"command": "matlab.testing.clearAllTestSources",
-				"title": "Clear All Tests",
-				"category": "MATLAB"
+				"title": "%matlab.testing.clearAllTestSources.title%",
+				"category": "%matlab.command.category%",
+				"enablement": "!isWeb"
+			},
+			{
+				"command": "matlab.openLiveScriptPreviewToSide",
+				"title": "%matlab.openLiveScriptPreviewToSide.title%",
+				"category": "%matlab.command.category%",
+				"icon": "$(open-preview)"
+			},
+			{
+				"command": "matlab.openLiveScriptPreview",
+				"title": "%matlab.openLiveScriptPreview.title%",
+				"category": "%matlab.command.category%"
+			},
+			{
+				"command": "matlab.lockLiveScriptPreview",
+				"title": "%matlab.lockLiveScriptPreview.title%",
+				"category": "%matlab.command.category%",
+				"icon": "$(pin)"
+			},
+			{
+				"command": "matlab.unlockLiveScriptPreview",
+				"title": "%matlab.unlockLiveScriptPreview.title%",
+				"category": "%matlab.command.category%",
+				"icon": "$(pinned)"
+			},
+			{
+				"command": "matlab.toggleLiveScriptPreviewLock",
+				"title": "%matlab.toggleLiveScriptPreviewLock.title%",
+				"category": "%matlab.command.category%"
 			}
 		],
 		"keybindings": [
 			{
 				"command": "matlab.runFile",
 				"key": "f5",
-				"when": "editorTextFocus && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && resourceScheme != 'untitled' && !matlab.isDebugging"
+				"when": "!isWeb && editorTextFocus && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && resourceScheme != 'untitled' && !matlab.isDebugging"
 			},
 			{
 				"command": "matlab.runSection",
 				"key": "Ctrl+enter",
-				"when": "editorTextFocus && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && !matlab.isDebugging"
+				"when": "!isWeb && editorTextFocus && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && !matlab.isDebugging"
 			},
 			{
 				"command": "matlab.runSelection",
 				"key": "shift+enter",
-				"when": "editorTextFocus && editorHasSelection && !editorHasMultipleSelections && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && !matlab.isDebugging"
+				"when": "!isWeb && editorTextFocus && editorHasSelection && !editorHasMultipleSelections && editorLangId == matlab && !findInputFocussed && !replaceInputFocussed && !matlab.isDebugging"
 			},
 			{
 				"command": "matlab.interrupt",
 				"key": "Ctrl+C",
-				"when": "((editorTextFocus && !editorHasSelection && editorLangId == matlab) || (terminalFocus && matlab.isActiveTerminal && !matlab.terminalHasSelection && !terminalTextSelectedInFocused))"
+				"when": "!isWeb && ((editorTextFocus && !editorHasSelection && editorLangId == matlab) || (terminalFocus && matlab.isActiveTerminal && !matlab.terminalHasSelection && !terminalTextSelectedInFocused))"
 			},
 			{
 				"command": "matlab.wsb.deleteVariable",
 				"key": "delete",
-				"when": "focusedView == 'workspaceBrowserSidebarView'"
+				"when": "!isWeb && focusedView == 'workspaceBrowserSidebarView'"
 			},
 			{
 				"command": "matlab.wsb.renameVariable",
 				"key": "f2",
-				"when": "focusedView == 'workspaceBrowserSidebarView'"
+				"when": "!isWeb && focusedView == 'workspaceBrowserSidebarView'"
 			},
 			{
 				"command": "matlab.openVariableViewer",
 				"key": "Ctrl+d",
-				"when": "focusedView == 'workspaceBrowserSidebarView'"
+				"when": "!isWeb && focusedView == 'workspaceBrowserSidebarView'"
+			},
+			{
+				"command": "matlab.openLiveScriptPreviewToSide",
+				"key": "ctrl+k v",
+				"mac": "cmd+k v",
+				"when": "editorLangId == matlab && matlab.isLiveScript"
+			},
+			{
+				"command": "matlab.openLiveScriptPreview",
+				"key": "ctrl+shift+v",
+				"mac": "cmd+shift+v",
+				"when": "editorLangId == matlab && matlab.isLiveScript"
 			}
 		],
 		"breakpoints": [
 			{
-				"language": "matlab"
+				"language": "matlab",
+				"when": "!isWeb"
 			}
 		],
 		"debuggers": [
@@ -215,20 +307,21 @@
 				"languages": [
 					"matlab"
 				],
-				"label": "MATLAB",
+				"label": "%debugger.matlab.label%",
 				"initialConfigurations": [
 					{
 						"type": "matlab",
-						"name": "Debug MATLAB"
+						"name": "%debugger.matlab.initialConfiguration.name%"
 					}
-				]
+				],
+				"when": "!isWeb"
 			}
 		],
 		"viewsWelcome": [
 			{
 				"view": "testing",
-				"contents": "[Add Test Folder](command:matlab.testing.addTestFolder)\n[Add Test File](command:matlab.testing.addTestFile)",
-				"when": "matlab.testing.isActive"
+				"contents": "%viewsWelcome.testing.contents%",
+				"when": "!isWeb && matlab.testing.isActive"
 			}
 		],
 		"menus": {
@@ -254,6 +347,18 @@
 					"when": "false"
 				},
 				{
+					"command": "matlab.variableViewer.copy",
+					"when": "false"
+				},
+				{
+					"command": "matlab.variableViewer.copyAsExpression",
+					"when": "false"
+				},
+				{
+					"command": "matlab.variableViewer.selectAll",
+					"when": "false"
+				},
+				{
 					"command": "matlab.wsb.deleteVariable",
 					"when": "false"
 				},
@@ -267,6 +372,26 @@
 				},
 				{
 					"command": "matlab.wsb.sortDescending",
+					"when": "false"
+				},
+				{
+					"command": "matlab.openLiveScriptPreviewToSide",
+					"when": "editorLangId == matlab && matlab.isLiveScript"
+				},
+				{
+					"command": "matlab.openLiveScriptPreview",
+					"when": "editorLangId == matlab && matlab.isLiveScript"
+				},
+				{
+					"command": "matlab.lockLiveScriptPreview",
+					"when": "activeWebviewPanelId == 'matlabLiveScriptPreview' && !matlab.previewIsLocked"
+				},
+				{
+					"command": "matlab.unlockLiveScriptPreview",
+					"when": "activeWebviewPanelId == 'matlabLiveScriptPreview' && matlab.previewIsLocked"
+				},
+				{
+					"command": "matlab.toggleLiveScriptPreviewLock",
 					"when": "false"
 				}
 			],
@@ -274,138 +399,180 @@
 				{
 					"command": "matlab.testing.removeTestItem",
 					"group": "matlab@1",
-					"when": "controllerId == matlab-tests"
+					"when": "!isWeb && controllerId == matlab-tests"
 				}
 			],
 			"view/title": [
 				{
 					"command": "matlab.testing.addTestFolder",
-					"when": "view == workbench.view.testing && matlab.testing.isActive",
+					"when": "!isWeb && view == workbench.view.testing && matlab.testing.isActive",
 					"group": "navigation@1"
 				},
 				{
 					"command": "matlab.testing.addTestFile",
-					"when": "view == workbench.view.testing && matlab.testing.isActive",
+					"when": "!isWeb && view == workbench.view.testing && matlab.testing.isActive",
 					"group": "navigation@2"
 				},
 				{
 					"command": "matlab.testing.clearAllTestSources",
-					"when": "view == workbench.view.testing && matlab.testing.isActive",
+					"when": "!isWeb && view == workbench.view.testing && matlab.testing.isActive",
 					"group": "1_matlab@1"
+				}
+			],
+			"editor/title": [
+				{
+					"command": "matlab.openLiveScriptPreviewToSide",
+					"when": "editorLangId == matlab && matlab.isLiveScript",
+					"group": "navigation"
+				},
+				{
+					"command": "matlab.lockLiveScriptPreview",
+					"when": "activeWebviewPanelId == 'matlabLiveScriptPreview' && !matlab.previewIsLocked",
+					"group": "navigation"
+				},
+				{
+					"command": "matlab.unlockLiveScriptPreview",
+					"when": "activeWebviewPanelId == 'matlabLiveScriptPreview' && matlab.previewIsLocked",
+					"group": "navigation"
+				}
+			],
+			"editor/title/context": [
+				{
+					"command": "matlab.openLiveScriptPreview",
+					"when": "resourceLangId == matlab && matlab.isLiveScript",
+					"group": "1_open@20"
+				},
+				{
+					"command": "matlab.openLiveScriptPreviewToSide",
+					"when": "resourceLangId == matlab && matlab.isLiveScript",
+					"group": "1_open@30"
 				}
 			],
 			"editor/title/run": [
 				{
 					"command": "matlab.runFile",
-					"when": "editorLangId == matlab && resourceScheme != 'untitled' && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && resourceScheme != 'untitled' && !matlab.isDebugging",
 					"group": "1_run"
 				},
 				{
 					"command": "matlab.runSection",
-					"when": "editorLangId == matlab && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && !matlab.isDebugging",
 					"group": "2_run"
 				},
 				{
 					"command": "matlab.runSelection",
-					"when": "editorLangId == matlab && editorHasSelection && !editorHasMultipleSelections && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && editorHasSelection && !editorHasMultipleSelections && !matlab.isDebugging",
 					"group": "3_run"
 				}
 			],
 			"editor/context": [
 				{
 					"command": "matlab.runFile",
-					"when": "editorLangId == matlab && resourceScheme != 'untitled' && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && resourceScheme != 'untitled' && !matlab.isDebugging",
 					"group": "1_run"
 				},
 				{
 					"command": "matlab.runSection",
-					"when": "editorLangId == matlab && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && !matlab.isDebugging",
 					"group": "2_run"
 				},
 				{
 					"command": "matlab.runSelection",
-					"when": "editorLangId == matlab && editorHasSelection && !editorHasMultipleSelections && !matlab.isDebugging",
+					"when": "!isWeb && editorLangId == matlab && editorHasSelection && !editorHasMultipleSelections && !matlab.isDebugging",
 					"group": "3_run"
 				}
 			],
 			"explorer/context": [
 				{
 					"submenu": "matlab.addPath",
-					"when": "explorerResourceIsFolder",
+					"when": "!isWeb && explorerResourceIsFolder",
 					"group": "matlab"
 				},
 				{
 					"submenu": "matlab.project",
-					"when": "explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml",
+					"when": "!isWeb && (explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml)",
 					"group": "matlab"
 				},
 				{
 					"command": "matlab.changeDirectory",
-					"when": "explorerResourceIsFolder",
+					"when": "!isWeb && explorerResourceIsFolder",
 					"group": "matlab"
 				},
 				{
 					"command": "matlab.openFile",
-					"when": "!explorerResourceIsFolder",
+					"when": "!isWeb && !explorerResourceIsFolder",
 					"group": "files"
 				}
 			],
 			"matlab.addPath": [
 				{
 					"command": "matlab.addFolderToPath",
-					"when": "explorerResourceIsFolder"
+					"when": "!isWeb && explorerResourceIsFolder"
 				},
 				{
 					"command": "matlab.addFolderAndSubfoldersToPath",
-					"when": "explorerResourceIsFolder"
+					"when": "!isWeb && explorerResourceIsFolder"
 				}
 			],
-
 			"webview/context": [
 				{
 					"command": "matlab.openVariableViewer",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
 					"group": "wsb_row@1"
 				},
 				{
 					"command": "matlab.wsb.deleteVariable",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
 					"group": "wsb_row@2"
 				},
 				{
 					"command": "matlab.wsb.renameVariable",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
 					"group": "wsb_row@3"
 				},
 				{
 					"command": "matlab.wsb.editValue",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'row'",
 					"group": "wsb_row@4"
 				},
 				{
 					"command": "matlab.wsb.sortAscending",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'header'"
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'header'"
 				},
 				{
 					"command": "matlab.wsb.sortDescending",
-					"when": "webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'header'"
-        }
-      ],
-
+					"when": "!isWeb && webviewId == 'workspaceBrowserSidebarView' && webviewSection == 'header'"
+				},
+				{
+					"command": "matlab.variableViewer.copy",
+					"when": "!isWeb && webviewId == 'matlabVariableViewer' && webviewSection == 'grid'",
+					"group": "vv_edit@1"
+				},
+				{
+					"command": "matlab.variableViewer.copyAsExpression",
+					"when": "!isWeb && webviewId == 'matlabVariableViewer' && webviewSection == 'grid'",
+					"group": "vv_edit@2"
+				},
+				{
+					"command": "matlab.variableViewer.selectAll",
+					"when": "!isWeb && webviewId == 'matlabVariableViewer' && webviewSection == 'grid'",
+					"group": "vv_edit@3"
+				}
+			],
 			"matlab.project": [
 				{
 					"command": "matlab.project.new",
-					"when": "explorerResourceIsFolder",
+					"when": "!isWeb && explorerResourceIsFolder",
 					"group": "matlab_project@0"
 				},
 				{
 					"command": "matlab.project.open",
-					"when": "explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml",
+					"when": "!isWeb && (explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml)",
 					"group": "matlab_project@1"
 				},
 				{
 					"command": "matlab.project.close",
-					"when": "explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml",
+					"when": "!isWeb && (explorerResourceIsFolder || resourceExtname == .prj || resourceFilename == matlab.toml)",
 					"group": "matlab_project@2"
 				}
 			]
@@ -413,54 +580,64 @@
 		"submenus": [
 			{
 				"id": "matlab.addPath",
-				"label": "MATLAB: Add to Path"
+				"label": "%submenu.matlab.addPath.label%"
 			},
 			{
 				"id": "matlab.project",
-				"label": "MATLAB: Project"
+				"label": "%submenu.matlab.project.label%"
 			}
 		],
+		"configurationDefaults": {
+			"workbench.editor.autoLockGroups": {
+				"mainThreadWebview-matlabLiveScriptPreview": true
+			}
+		},
 		"configuration": [
 			{
-				"title": "MATLAB",
+				"title": "%configuration.matlab.title%",
 				"properties": {
 					"MATLAB.installPath": {
 						"type": "string",
-						"markdownDescription": "The full path to the top-level directory of the MATLAB installation you want to use with this extension. You can determine the full path to your MATLAB installation using the `matlabroot` command in MATLAB. For more information, refer to the [README](https://github.com/mathworks/MATLAB-extension-for-vscode/blob/main/README.md). This setting can be specified for both the user and workspace setting scopes using the User and Workspace tabs above.",
+						"markdownDescription": "%configuration.MATLAB.installPath.markdownDescription%",
 						"scope": "machine-overridable"
 					},
 					"MATLAB.matlabConnectionTiming": {
 						"type": "string",
 						"default": "onStart",
-						"description": "Choose when this extension starts MATLAB in the background. Some functionality will be unavailable without MATLAB running in the background.",
+						"description": "%configuration.MATLAB.matlabConnectionTiming.description%",
 						"enum": [
 							"onStart",
 							"onDemand",
 							"never"
 						],
+						"enumItemLabels": [
+							"%configuration.MATLAB.matlabConnectionTiming.enum.onStart.label%",
+							"%configuration.MATLAB.matlabConnectionTiming.enum.onDemand.label%",
+							"%configuration.MATLAB.matlabConnectionTiming.enum.never.label%"
+						],
 						"enumDescriptions": [
-							"Start MATLAB as soon as a MATLAB code file is opened",
-							"Start MATLAB when needed for a given action",
-							"Never start MATLAB"
+							"%configuration.MATLAB.matlabConnectionTiming.enum.onStart.description%",
+							"%configuration.MATLAB.matlabConnectionTiming.enum.onDemand.description%",
+							"%configuration.MATLAB.matlabConnectionTiming.enum.never.description%"
 						],
 						"scope": "window"
 					},
 					"MATLAB.indexWorkspace": {
 						"type": "boolean",
 						"default": true,
-						"description": "Automatically index all MATLAB code files (.m) in the current workspace.",
+						"description": "%configuration.MATLAB.indexWorkspace.description%",
 						"scope": "window"
 					},
 					"MATLAB.startDebuggerAutomatically": {
 						"type": "boolean",
 						"default": false,
-						"markdownDescription": "Automatically start the Visual Studio Code debugger when MATLAB reaches a breakpoint.",
+						"markdownDescription": "%configuration.MATLAB.startDebuggerAutomatically.markdownDescription%",
 						"scope": "window"
 					},
 					"MATLAB.telemetry": {
 						"type": "boolean",
 						"default": true,
-						"markdownDescription": "Help improve this extension by sending user experience information to MathWorks. For more information, see the [MathWorks Privacy Policy](https://www.mathworks.com/company/aboutus/policies_statements.html).",
+						"markdownDescription": "%configuration.MATLAB.telemetry.markdownDescription%",
 						"scope": "window",
 						"tags": [
 							"telemetry",
@@ -470,59 +647,72 @@
 					"MATLAB.signIn": {
 						"type": "boolean",
 						"default": false,
-						"markdownDescription": "Enable this option to present Sign In Options for unactivated MATLAB installations.",
+						"markdownDescription": "%configuration.MATLAB.signIn.markdownDescription%",
 						"scope": "machine"
 					},
 					"MATLAB.showFeatureNotAvailableError": {
 						"type": "boolean",
 						"default": true,
-						"description": "Display an error when a feature requires MATLAB and MATLAB is unable to start.",
+						"description": "%configuration.MATLAB.showFeatureNotAvailableError.description%",
 						"scope": "window"
 					},
 					"MATLAB.maxFileSizeForAnalysis": {
 						"type": "number",
 						"default": 0,
-						"markdownDescription": "The maximum number of characters a file can contain for features such as linting, code navigation, and symbol renaming to be enabled. Use `0` for no limit.",
+						"markdownDescription": "%configuration.MATLAB.maxFileSizeForAnalysis.markdownDescription%",
 						"scope": "window"
 					},
 					"MATLAB.prewarmGraphics": {
 						"type": "boolean",
 						"default": true,
-						"description": "Prewarm graphics at MATLAB startup to improve performance of first-time graphics rendering.",
+						"description": "%configuration.MATLAB.prewarmGraphics.description%",
 						"scope": "window"
 					},
 					"MATLAB.defaultEditor": {
 						"type": "boolean",
 						"default": true,
-						"markdownDescription": "Use Visual Studio Code instead of the MATLAB Editor to open and edit files using the `open` and `edit` commands. Certain file types always open in MATLAB by default — for example, live scripts saved in the binary Live Code file format (.mlx) and MATLAB app files (.mlapp).",
+						"markdownDescription": "%configuration.MATLAB.defaultEditor.markdownDescription%",
 						"scope": "window"
 					},
 					"MATLAB.discoverTestsAutomatically": {
 						"type": "boolean",
 						"default": true,
-						"markdownDescription": "Automatically discover MATLAB tests in the Test Explorer when Visual Studio Code connects to MATLAB and when test files change.",
+						"markdownDescription": "%configuration.MATLAB.discoverTestsAutomatically.markdownDescription%",
+						"scope": "window"
+					},
+					"MATLAB.showLiveScriptPreviewAutomatically": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "%configuration.MATLAB.showLiveScriptPreviewAutomatically.markdownDescription%",
 						"scope": "window"
 					}
 				}
 			},
 			{
-				"title": "Workspace",
+				"title": "%configuration.workspace.title%",
 				"properties": {
 					"MATLAB.maximumWorkspaceVariables": {
 						"type": "integer",
 						"default": 500,
-						"markdownDescription": "Maximum number of variables to display in the Workspace panel.\n\n_Limiting this value helps ensure panel performance._",
+						"markdownDescription": "%configuration.MATLAB.maximumWorkspaceVariables.markdownDescription%",
 						"scope": "window"
 					},
 					"MATLAB.workspaceSortMethod": {
 						"type": "string",
 						"default": "natural",
-						"enum": ["natural", "lexicographic"],
-						"enumDescriptions": [
-							"Compare numbers within names by numeric value",
-							"Compare names character by character"
+						"enum": [
+							"natural",
+							"lexicographic"
 						],
-						"markdownDescription": "Choose how variables are sorted in the Workspace panel.\n\n_Sorting is natural by default._",
+						"enumItemLabels": [
+							"%configuration.MATLAB.workspaceSortMethod.enum.natural.label%",
+							"%configuration.MATLAB.workspaceSortMethod.enum.lexicographic.label%"
+						],
+						"enumDescriptions": [
+							"%configuration.MATLAB.workspaceSortMethod.enum.natural.description%",
+							"%configuration.MATLAB.workspaceSortMethod.enum.lexicographic.description%"
+						],
+						"markdownDescription": "%configuration.MATLAB.workspaceSortMethod.markdownDescription%",
 						"scope": "window"
 					}
 				}
@@ -561,18 +751,18 @@
 		"semanticTokenTypes": [
 			{
 				"id": "function",
-				"description": "Function references"
+				"description": "%semanticTokenTypes.function.description%"
 			},
 			{
 				"id": "variable",
-				"description": "Variable references"
+				"description": "%semanticTokenTypes.variable.description%"
 			}
 		],
 		"semanticTokenModifiers": [],
 		"terminal": {
 			"profiles": [
 				{
-					"title": "MATLAB",
+					"title": "%terminal.profile.matlab.title%",
 					"id": "matlab.terminal-profile"
 				}
 			]
@@ -581,7 +771,7 @@
 			"activitybar": [
 				{
 					"id": "matlabSidebar",
-					"title": "MATLAB",
+					"title": "%viewsContainer.matlabSidebar.title%",
 					"icon": "./public/logo_outline.svg"
 				}
 			]
@@ -590,19 +780,20 @@
 			"matlabSidebar": [
 				{
 					"id": "workspaceBrowserSidebarView",
-					"name": "Workspace",
+					"name": "%view.workspaceBrowserSidebarView.name%",
 					"type": "webview",
-					"icon": "./public/logo_outline.svg"
+					"icon": "./public/logo_outline.svg",
+					"when": "!isWeb"
 				}
 			]
 		}
 	},
 	"scripts": {
 		"vscode:prepublish": "npm run compile && cd server && npm prune --production && cd ..",
-		"compile": "tsc -p ./ && npm run copy-wsb-resources && npm run copy-vv-resources && webpack && cd server && npm run compile && cd ..",
+		"compile": "cd live-script-renderer && npm run build --ignore-scripts=false && cd .. && tsc -p ./ && npm run copy-wsb-resources && npm run copy-vv-resources && webpack && cd server && npm run compile && cd ..",
 		"watch": "tsc -watch -p ./ && npm run copy-wsb-resources && cd server && npm run watch && webpack --watch && cd ..",
 		"test-setup": "npm run compile && npm run lint && npm run copy-test-files && npm run copy-config-files",
-		"copy-test-files": "cd src && copyfiles ./test/test-files/**/*.m ./../out/ && copyfiles ./test/test-files/**/*.toml ./../out/ && copyfiles ./test/test-files/**/*.json ./../out/ && cd ..",
+		"copy-test-files": "cd src && copyfiles ./test/test-files/**/*.m ./../out/ && copyfiles ./test/test-files/**/*.toml ./../out/ && copyfiles ./test/test-files/**/*.json ./../out/ && copyfiles ./test/test-files/**/*.mlx ./../out/ && cd ..",
 		"copy-config-files": "cd src && copyfiles ./test/tools/config/*.* ./../out/ -all && cd ..",
 		"copy-wsb-resources": "copyfiles \"src/workspacebrowser/resources/**/*\" out/workspacebrowser/resources/ -u 3",
 		"copy-vv-resources": "copyfiles \"src/variableviewer/resources/**/*\" out/variableviewer/resources/ -u 3",
@@ -611,20 +802,33 @@
 		"test-smoke": "npm run test-setup && node ./out/test/smoke/runTest.js",
 		"test-ui": "npm run test-setup && node ./out/test/ui/runTest.js",
 		"test-smoke:fast": "node ./out/test/smoke/runTest.js",
+		"test-integration": "npm run test-setup && node ./out/test/integration/runTest.js",
+		"test-integration:fast": "node ./out/test/integration/runTest.js",
 		"test-ui:fast": "node ./out/test/ui/runTest.js",
 		"test-unit": "npm run test-setup && node ./out/test/unit/runTest.js",
 		"test-unit:fast": "node ./out/test/unit/runTest.js",
 		"test-wsb": "npm run test-setup && node out/test/workspacebrowser/runTest.js",
 		"test-wsb:fast": "node out/test/workspacebrowser/runTest.js",
+		"test-l10n-verifier": "mocha --require tsx \"scripts/checkPackageNls/**/*.test.ts\"",
 		"test-vv": "npm run test-setup && node out/test/variableviewer/runTest.js",
 		"test-vv:fast": "node out/test/variableviewer/runTest.js",
+		"test-livescriptpreview": "npm run test-setup && node ./out/test/livescriptpreview/runTest.js",
+		"test-livescriptpreview:fast": "node ./out/test/livescriptpreview/runTest.js",
 		"test": "npm run test-setup && npm run test:fast",
-		"test:fast": "npm run test-unit:fast && npm run test-smoke:fast && npm run test-wsb:fast && npm run test-vv:fast && npm run test-ui:fast",
+		"test:fast": "npm run test-unit:fast && npm run test-smoke:fast && npm run test-integration:fast && npm run test-wsb:fast && npm run test-vv:fast && npm run test-ui:fast",
 		"coverage:collect": "node src/test/tools/utils/prepareCoverageReports.js collect",
 		"coverage:report": "node src/test/tools/utils/prepareCoverageReports.js report",
 		"project-install": "node ./build/projectInstall.js",
 		"project-install-clean": "node ./build/projectInstall.js --clean",
-		"package": "vsce package"
+		"package": "vsce package",
+		"l10n:check:manifest": "tsx ./scripts/checkPackageNls",
+		"l10n:check:generated": "npm run l10n:generate && git diff --exit-code -- l10n/bundle.l10n.json",
+		"l10n:generate": "tsx ./scripts/generateL10nBundle.ts",
+		"l10n:generate:xlf": "npm run l10n:generate && tsx ./scripts/generateXliff.ts",
+		"l10n:pseudo": "npm run l10n:generate && npx @vscode/l10n-dev generate-pseudo -o ./l10n/ ./l10n/bundle.l10n.json ./package.nls.json",
+		"l10n:import": "tsx ./scripts/importXliff.ts",
+		"compile:web": "cd live-script-renderer && npm run build --ignore-scripts=false && cd .. && webpack --config webpack.config.js --config-name browser-extension",
+		"test:web": "vscode-test-web --quality stable --browser chromium --headless --port 3001 --extensionDevelopmentPath=. --extensionTestsPath=./out/test/web/index.js ./src/test/test-files"
 	},
 	"devDependencies": {
 		"@types/chai": "^5.2.2",
@@ -638,6 +842,7 @@
 		"@types/vscode": "^1.67.0",
 		"@typescript-eslint/eslint-plugin": "^5.36.1",
 		"@typescript-eslint/parser": "^5.36.1",
+		"@vscode/l10n-dev": "^0.0.35",
 		"@vscode/test-electron": "3.1.0",
 		"@vscode/vsce": "^3.9.2",
 		"c8": "^12.0.0",
@@ -655,17 +860,20 @@
 		"node-loader": "^2.1.0",
 		"sinon": "^18.0.0",
 		"ts-loader": "^9.5.2",
+		"tsx": "^4.23.13",
 		"typescript": "^5.0.4",
 		"vscode-extension-tester": "8.14.1",
 		"webpack": "^5.101.0",
-		"webpack-cli": "^6.0.1"
+		"webpack-cli": "^6.0.1",
+		"@vscode/test-web": "0.0.81"
 	},
 	"dependencies": {
 		"@vscode/debugadapter": "^1.56.0",
+		"@vscode/l10n": "^0.0.18",
 		"node-fetch": "^2.6.6",
 		"vscode-languageclient": "^8.0.2",
-		"vscode-textmate": "^9.3.2",
-		"vscode-oniguruma": "^2.0.1"
+		"vscode-oniguruma": "^2.0.1",
+		"vscode-textmate": "^9.3.2"
 	},
 	"overrides": {
 		"mocha": {

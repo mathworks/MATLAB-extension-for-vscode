@@ -9,7 +9,7 @@ import * as PollingUtils from '../tools/utils/PollingUtils'
 async function main (): Promise<void> {
     try {
         // Run the test against minimum supported and latest stable, and insiders VS Code version
-        let versions = ['1.67.0', 'stable', 'insiders']
+        let versions = ['1.73.0', 'stable', 'insiders']
 
         // If version is specified as insider, run only against insiders
         const VSCODE_VERSION = process.env.VSCODE_VERSION as string

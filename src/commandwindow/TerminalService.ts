@@ -95,7 +95,7 @@ export default class TerminalService extends BaseService {
     }
 
     private _handleTerminalOpened (terminal: vscode.Terminal): void {
-        if (terminal.creationOptions.name === 'MATLAB') {
+        if (terminal.creationOptions.name === this._terminalOptions.name) {
             this._currentMatlabTerminal = terminal;
             this._client.sendNotification(Notification.MatlabRequestInstance);
             this._currentMatlabTerminal.show();

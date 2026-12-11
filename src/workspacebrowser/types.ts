@@ -45,6 +45,10 @@ export type ExtToWebview =
     | { type: 'sortFromContextMenu', column: string, direction: 'asc' | 'desc' }
     | { type: 'focusValueInput', variable: string }
     | { type: 'focusNameInput', variable: string }
+    | { type: 'deleteSelection' }
+    // A delete the webview asked for won't happen (cancelled or refused), so it stops waiting for it
+    | { type: 'deleteCancelled' }
+    | { type: 'openSelection' }
 
 /**
  * Messages sent from the webview to the extension host.
@@ -54,7 +58,29 @@ export type WebviewToExt =
     | { type: 'ready' }
     | { type: 'editValue', variable: string, newValue: string }
     | { type: 'renameVariable', variable: string, newName: string }
-    | { type: 'deleteVariable', variable: string }
+    | { type: 'deleteVariables', variables: string[] }
+    | { type: 'deleteAllVariables' }
     | { type: 'stateChanged', state: SavedState }
     | { type: 'openMaxVariablesSetting' }
     | { type: 'openVariable', variable: string }
+    | { type: 'openVariables', variables: string[] }
+    | { type: 'openAllVariables' }
+    | { type: 'copyAllVariableNames' }
+
+/**
+ * Context the webview puts on <tbody> for the row context menu. VS Code merges it into
+ * every row's context, so menu commands and `enablement` clauses see the selection.
+ */
+export interface WorkspaceSelectionContext {
+    wsbMultiSelect?: boolean
+    wsbAllVariables?: boolean
+    selectedVarNames?: string[]
+}
+
+/** Internal command (no menu entry) that opens the browser's selection; see VariableViewerPanelManager */
+export const OPEN_SELECTION_COMMAND = 'matlab.wsb.openSelection'
+
+/** The argument a row context menu command receives: the row's context merged with tbody's */
+export interface WorkspaceRowMenuContext extends WorkspaceSelectionContext {
+    varName: string
+}

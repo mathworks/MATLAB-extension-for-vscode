@@ -1,0 +1,435 @@
+{
+  "Change Folder/Button label that changes the MATLAB current folder before running the file.": {
+    "message": "Change Folder",
+    "comment": [
+      "Button label that changes the MATLAB current folder before running the file."
+    ]
+  },
+  "Cancel/Button label that cancels the run-file action.": {
+    "message": "Cancel",
+    "comment": [
+      "Button label that cancels the run-file action."
+    ]
+  },
+  "Unable to run file as it is shadowed by another file in the same folder.": "Unable to run file as it is shadowed by another file in the same folder.",
+  "Unable to run file as it is not named as a valid MATLAB identifier.": "Unable to run file as it is not named as a valid MATLAB identifier.",
+  "Unable to run file as it is in a private folder.": "Unable to run file as it is in a private folder.",
+  "Unable to run file as it is part of a MATLAB Package with an invalid definition file.": "Unable to run file as it is part of a MATLAB Package with an invalid definition file.",
+  "Unable to run file as it is a part of a package repository.": "Unable to run file as it is a part of a package repository.",
+  "Unable to run file as it is part of a package that is currently out of date and needs to be reloaded.": "Unable to run file as it is part of a package that is currently out of date and needs to be reloaded.",
+  "Unable to run file as it is marked as private within its containing package.": "Unable to run file as it is marked as private within its containing package.",
+  "Unable to run file as it is part of a package that is not compatible with the current MATLAB release.": "Unable to run file as it is part of a package that is not compatible with the current MATLAB release.",
+  "Unable to run file as it is part of a package that is not executable.": "Unable to run file as it is part of a package that is not executable.",
+  "Unable to run file as it is not in a supported package type.": "Unable to run file as it is not in a supported package type.",
+  "Unable to run file as it is shadowed by a variable in the current workspace.": "Unable to run file as it is shadowed by a variable in the current workspace.",
+  "Unable to run file as it is part of a package that has not been installed.": "Unable to run file as it is part of a package that has not been installed.",
+  "Add to Path/Button label. Path refers to the MATLAB search path.": {
+    "message": "Add to Path",
+    "comment": [
+      "Button label. Path refers to the MATLAB search path."
+    ]
+  },
+  "File is not found in the current folder or on the MATLAB path./Path refers to the MATLAB search path.": {
+    "message": "File is not found in the current folder or on the MATLAB path.",
+    "comment": [
+      "Path refers to the MATLAB search path."
+    ]
+  },
+  "File is shadowed by another file in the current folder.": "File is shadowed by another file in the current folder.",
+  "MATLAB: Connected/Status bar text indicating that the extension is connected to MATLAB.": {
+    "message": "MATLAB: Connected",
+    "comment": [
+      "Status bar text indicating that the extension is connected to MATLAB."
+    ]
+  },
+  "MATLAB: Not Connected/Status bar text indicating that the extension is not connected to MATLAB.": {
+    "message": "MATLAB: Not Connected",
+    "comment": [
+      "Status bar text indicating that the extension is not connected to MATLAB."
+    ]
+  },
+  "MATLAB: Establishing Connection/Status bar text shown while the extension is connecting to MATLAB.": {
+    "message": "MATLAB: Establishing Connection",
+    "comment": [
+      "Status bar text shown while the extension is connecting to MATLAB."
+    ]
+  },
+  "Manage Workspace Trust": "Manage Workspace Trust",
+  "MATLAB language server cannot run in an untrusted workspace.": "MATLAB language server cannot run in an untrusted workspace.",
+  "MATLAB Language Server": "MATLAB Language Server",
+  "Connect to MATLAB": "Connect to MATLAB",
+  "Disconnect from MATLAB": "Disconnect from MATLAB",
+  "Sign Out of MATLAB": "Sign Out of MATLAB",
+  "Change MATLAB Connection": "Change MATLAB Connection",
+  "Enable/Quick pick option that enables MATLAB Sign In Options.": {
+    "message": "Enable",
+    "comment": [
+      "Quick pick option that enables MATLAB Sign In Options."
+    ]
+  },
+  "Disable/Quick pick option that disables MATLAB Sign In Options.": {
+    "message": "Disable",
+    "comment": [
+      "Quick pick option that disables MATLAB Sign In Options."
+    ]
+  },
+  "Manage Sign In Options": "Manage Sign In Options",
+  "Sign In Options enabled.": "Sign In Options enabled.",
+  "Sign In Options disabled.": "Sign In Options disabled.",
+  "[Preview] {fileName}/Tab title of a Live Script Preview locked to one file. {fileName} is the file name, e.g. \"analysis.m\".": {
+    "message": "[Preview] {fileName}",
+    "comment": [
+      "Tab title of a Live Script Preview locked to one file. {fileName} is the file name, e.g. \"analysis.m\"."
+    ]
+  },
+  "Preview {fileName}/Tab title of a Live Script Preview. {fileName} is the file name, e.g. \"analysis.m\".": {
+    "message": "Preview {fileName}",
+    "comment": [
+      "Tab title of a Live Script Preview. {fileName} is the file name, e.g. \"analysis.m\"."
+    ]
+  },
+  "Preview is only supported for .m live scripts.": "Preview is only supported for .m live scripts.",
+  "This link requires MATLAB, which is unavailable in Visual Studio Code for the Web. To use the link, open the live script in an installed version of Visual Studio Code with MATLAB installed./Shown in VS Code for the Web when a link in the Live Script Preview needs MATLAB, for example a link that runs MATLAB code.": {
+    "message": "This link requires MATLAB, which is unavailable in Visual Studio Code for the Web. To use the link, open the live script in an installed version of Visual Studio Code with MATLAB installed.",
+    "comment": [
+      "Shown in VS Code for the Web when a link in the Live Script Preview needs MATLAB, for example a link that runs MATLAB code."
+    ]
+  },
+  "MATLAB is not connected. Connect to MATLAB, and then retry./Shown when a link in the Live Script Preview needs MATLAB, which is not connected.": {
+    "message": "MATLAB is not connected. Connect to MATLAB, and then retry.",
+    "comment": [
+      "Shown when a link in the Live Script Preview needs MATLAB, which is not connected."
+    ]
+  },
+  "Live Script Preview: could not open '{url}'./Shown when a file link in the Live Script Preview cannot be opened. {url} is the link target.": {
+    "message": "Live Script Preview: could not open '{url}'.",
+    "comment": [
+      "Shown when a file link in the Live Script Preview cannot be opened. {url} is the link target."
+    ]
+  },
+  "Rendering…": "Rendering…",
+  "MATLAB has been closed. Some functionality might be unavailable.": "MATLAB has been closed. Some functionality might be unavailable.",
+  "Restart MATLAB": "Restart MATLAB",
+  "MATLAB was unable to start. If MATLAB is installed, confirm that the MATLAB executable path setting is properly configured.": "MATLAB was unable to start. If MATLAB is installed, confirm that the MATLAB executable path setting is properly configured.",
+  "Get MATLAB": "Get MATLAB",
+  "Open settings": "Open settings",
+  "Do not show again": "Do not show again",
+  "This feature is not available without MATLAB running.": "This feature is not available without MATLAB running.",
+  "Start MATLAB": "Start MATLAB",
+  "This feature is not available without MATLAB installed. If MATLAB is installed, confirm that the MATLAB executable path setting is properly configured.": "This feature is not available without MATLAB installed. If MATLAB is installed, confirm that the MATLAB executable path setting is properly configured.",
+  "Unable to set MATLAB default editor to Visual Studio Code. Check that VS Code is installed in a default location or add it to the system PATH.": "Unable to set MATLAB default editor to Visual Studio Code. Check that VS Code is installed in a default location or add it to the system PATH.",
+  "Add VS Code to PATH": "Add VS Code to PATH",
+  "Do not show again for {matlabVersion}": "Do not show again for {matlabVersion}",
+  "Dismiss/Button label that closes the deprecation warning without taking action.": {
+    "message": "Dismiss",
+    "comment": [
+      "Button label that closes the deprecation warning without taking action."
+    ]
+  },
+  "This extension does not support MATLAB {matlabVersion}. To use advanced features or run MATLAB code, install MATLAB {minimumMatlabVersion} or later.": "This extension does not support MATLAB {matlabVersion}. To use advanced features or run MATLAB code, install MATLAB {minimumMatlabVersion} or later.",
+  "This extension no longer supports MATLAB {matlabVersion}. To use advanced features or run MATLAB code, use a previous version of this extension or install MATLAB {minimumMatlabVersion} or later.": "This extension no longer supports MATLAB {matlabVersion}. To use advanced features or run MATLAB code, use a previous version of this extension or install MATLAB {minimumMatlabVersion} or later.",
+  "This extension will no longer support MATLAB {matlabVersion} in a future release. To use advanced features or run MATLAB code, you will need to have MATLAB {futureMinimumMatlabVersion} or later installed.": "This extension will no longer support MATLAB {matlabVersion} in a future release. To use advanced features or run MATLAB code, you will need to have MATLAB {futureMinimumMatlabVersion} or later installed.",
+  "MATLAB Projects": "MATLAB Projects",
+  "Open MATLAB project": "Open MATLAB project",
+  "Enter project name": "Enter project name",
+  "Create a new MATLAB project": "Create a new MATLAB project",
+  "Select project folder": "Select project folder",
+  "Select a project action": "Select a project action",
+  "Close Project": "Close Project",
+  "New Project": "New Project",
+  "Open Project": "Open Project",
+  "Opening MATLAB project...": "Opening MATLAB project...",
+  "MATLAB project: {projectName}": "MATLAB project: {projectName}",
+  "Connect to MATLAB to discover tests": "Connect to MATLAB to discover tests",
+  "Select the refresh button to discover tests": "Select the refresh button to discover tests",
+  "Discovering tests...": "Discovering tests...",
+  "Tests will be discovered when MATLAB is available...": "Tests will be discovered when MATLAB is available...",
+  "Select Test Folders/Open dialog title. The user can select one or more folders containing MATLAB tests.": {
+    "message": "Select Test Folders",
+    "comment": [
+      "Open dialog title. The user can select one or more folders containing MATLAB tests."
+    ]
+  },
+  "MATLAB Files/File type filter label for .m files in an open file dialog.": {
+    "message": "MATLAB Files",
+    "comment": [
+      "File type filter label for .m files in an open file dialog."
+    ]
+  },
+  "Select Test Files/Open dialog title. The user can select one or more MATLAB test files.": {
+    "message": "Select Test Files",
+    "comment": [
+      "Open dialog title. The user can select one or more MATLAB test files."
+    ]
+  },
+  "Clear All Tests": "Clear All Tests",
+  "Remove all test folders and files from the Test Explorer?": "Remove all test folders and files from the Test Explorer?",
+  "Test discovery error: {errorMessage}": "Test discovery error: {errorMessage}",
+  "Test discovery: unexpected empty response from MATLAB": "Test discovery: unexpected empty response from MATLAB",
+  "Test discovery: {errorMessage}": "Test discovery: {errorMessage}",
+  "Test discovery: {warningMessage}": "Test discovery: {warningMessage}",
+  "No MATLAB tests found in the selected location.": "No MATLAB tests found in the selected location.",
+  "Run Tests": "Run Tests",
+  "MATLAB disconnected": "MATLAB disconnected",
+  "Connect to MATLAB to run tests.": "Connect to MATLAB to run tests.",
+  "Test failed": "Test failed",
+  "MATLAB test run failed: {error}": "MATLAB test run failed: {error}",
+  "MATLAB Tests": "MATLAB Tests",
+  "Failed to open licensing server URL in browser. Opening it within VS Code.": "Failed to open licensing server URL in browser. Opening it within VS Code.",
+  "MATLAB Licensing": "MATLAB Licensing",
+  "OK/Button label that opens the system browser to continue MATLAB sign-in.": {
+    "message": "OK",
+    "comment": [
+      "Button label that opens the system browser to continue MATLAB sign-in."
+    ]
+  },
+  "Sign in required to open MATLAB. Click OK to open your system browser and sign in.": "Sign in required to open MATLAB. Click OK to open your system browser and sign in.",
+  "Licensing failed with error: {errorMessage}": "Licensing failed with error: {errorMessage}",
+  "Use two indices, rows and columns, for example {example}/{example} is a MATLAB indexing expression and is not translated.": {
+    "message": "Use two indices, rows and columns, for example {example}",
+    "comment": [
+      "{example} is a MATLAB indexing expression and is not translated."
+    ]
+  },
+  "This expression is for {typedName}, not {variableName}": "This expression is for {typedName}, not {variableName}",
+  "Use row and column numbers, for example {example}/{example} is a MATLAB indexing expression and is not translated.": {
+    "message": "Use row and column numbers, for example {example}",
+    "comment": [
+      "{example} is a MATLAB indexing expression and is not translated."
+    ]
+  },
+  "Step can't be 0/The step is the middle number of a MATLAB range such as 1:2:9.": {
+    "message": "Step can't be 0",
+    "comment": [
+      "The step is the middle number of a MATLAB range such as 1:2:9."
+    ]
+  },
+  "{range} is empty/{range} is a MATLAB range such as 5:1 that contains no positions.": {
+    "message": "{range} is empty",
+    "comment": [
+      "{range} is a MATLAB range such as 5:1 that contains no positions."
+    ]
+  },
+  "Index must be a whole number from 1 to {length}": "Index must be a whole number from 1 to {length}",
+  "Row {position} is outside {variableName} ({length} rows)": "Row {position} is outside {variableName} ({length} rows)",
+  "Column {position} is outside {variableName} ({length} columns)": "Column {position} is outside {variableName} ({length} columns)",
+  "Too many separate ranges (more than {limit})": "Too many separate ranges (more than {limit})",
+  "Select by index: {variableName}": "Select by index: {variableName}",
+  "Select by index, for example {example}/{example} is a MATLAB indexing expression and is not translated.": {
+    "message": "Select by index, for example {example}",
+    "comment": [
+      "{example} is a MATLAB indexing expression and is not translated."
+    ]
+  },
+  "The variable '{variableName}' does not exist.": "The variable '{variableName}' does not exist.",
+  "The request for '{variableName}' timed out.": "The request for '{variableName}' timed out.",
+  "Unable to retrieve '{variableName}'.": "Unable to retrieve '{variableName}'.",
+  "No response received for '{variableName}' ({requestType}) after {timeoutSeconds} seconds": "No response received for '{variableName}' ({requestType}) after {timeoutSeconds} seconds",
+  "Copy cancelled. Clipboard unchanged.": "Copy cancelled. Clipboard unchanged.",
+  "Copy failed: MATLAB is not connected. Clipboard unchanged.": "Copy failed: MATLAB is not connected. Clipboard unchanged.",
+  "Copy failed: MATLAB returned incomplete data. Clipboard unchanged.": "Copy failed: MATLAB returned incomplete data. Clipboard unchanged.",
+  "Waiting for MATLAB…": "Waiting for MATLAB…",
+  "Copy as Expression/Button on a copy error notification. Copies a MATLAB indexing expression for the selection instead of its values.": {
+    "message": "Copy as Expression",
+    "comment": [
+      "Button on a copy error notification. Copies a MATLAB indexing expression for the selection instead of its values."
+    ]
+  },
+  "Previous copy cancelled/Shown in a copy's progress notification just before it closes, because a newer copy replaced it.": {
+    "message": "Previous copy cancelled",
+    "comment": [
+      "Shown in a copy's progress notification just before it closes, because a newer copy replaced it."
+    ]
+  },
+  "{size} GB": "{size} GB",
+  "{size} MB": "{size} MB",
+  "{size} KB": "{size} KB",
+  "{count} characters": "{count} characters",
+  "Copying {selection}/{selection} describes the selected cells, for example \"row 3 column 3 to row 12 column 5\".": {
+    "message": "Copying {selection}",
+    "comment": [
+      "{selection} describes the selected cells, for example \"row 3 column 3 to row 12 column 5\"."
+    ]
+  },
+  "Previous copy cancelled. Copying {selection}/{selection} describes the selected cells, for example \"row 3 column 3 to row 12 column 5\".": {
+    "message": "Previous copy cancelled. Copying {selection}",
+    "comment": [
+      "{selection} describes the selected cells, for example \"row 3 column 3 to row 12 column 5\"."
+    ]
+  },
+  "Copied {selection}/{selection} is \"entire table\" or \"entire array\".": {
+    "message": "Copied {selection}",
+    "comment": [
+      "{selection} is \"entire table\" or \"entire array\"."
+    ]
+  },
+  "Copied 1 cell": "Copied 1 cell",
+  "Copied 1 row and {cols} columns": "Copied 1 row and {cols} columns",
+  "Copied {rows} rows and 1 column": "Copied {rows} rows and 1 column",
+  "Copied {rows} rows and {cols} columns": "Copied {rows} rows and {cols} columns",
+  "Copied {selection} to clipboard/{selection} is \"entire table\" or \"entire array\".": {
+    "message": "Copied {selection} to clipboard",
+    "comment": [
+      "{selection} is \"entire table\" or \"entire array\"."
+    ]
+  },
+  "Copied 1 cell to clipboard": "Copied 1 cell to clipboard",
+  "Copied 1 row and {cols} columns to clipboard": "Copied 1 row and {cols} columns to clipboard",
+  "Copied {rows} rows and 1 column to clipboard": "Copied {rows} rows and 1 column to clipboard",
+  "Copied {rows} rows and {cols} columns to clipboard": "Copied {rows} rows and {cols} columns to clipboard",
+  "Copy failed: {reason}. Clipboard unchanged./{reason} comes from MATLAB or the system clipboard and is not translated by this extension.": {
+    "message": "Copy failed: {reason}. Clipboard unchanged.",
+    "comment": [
+      "{reason} comes from MATLAB or the system clipboard and is not translated by this extension."
+    ]
+  },
+  "Copy failed: too large (over {size}). Clipboard unchanged.": "Copy failed: too large (over {size}). Clipboard unchanged.",
+  "Too large to copy (about {size}). Use Copy as Expression.": "Too large to copy (about {size}). Use Copy as Expression.",
+  "Copied expression {expression}": "Copied expression {expression}",
+  "About {size}… {percent}% ({rowsDone} of {totalRows} rows)": "About {size}… {percent}% ({rowsDone} of {totalRows} rows)",
+  "entire table": "entire table",
+  "entire array": "entire array",
+  "row {row} column {column}": "row {row} column {column}",
+  "row {top} column {left} to row {bottom} column {right}": "row {top} column {left} to row {bottom} column {right}",
+  "{cells} cells in {ranges} ranges": "{cells} cells in {ranges} ranges",
+  "all rows": "all rows",
+  "all columns": "all columns",
+  "{rows}, {columns}/Selected cells, e.g. \"rows 1 to 3 and 7, all columns\". {rows} and {columns} are translated separately.": {
+    "message": "{rows}, {columns}",
+    "comment": [
+      "Selected cells, e.g. \"rows 1 to 3 and 7, all columns\". {rows} and {columns} are translated separately."
+    ]
+  },
+  "row {list}": "row {list}",
+  "rows {list}": "rows {list}",
+  "column {list}": "column {list}",
+  "columns {list}": "columns {list}",
+  "{start} to {end}": "{start} to {end}",
+  "{items} and {last}/Joins row or column numbers, e.g. \"1 to 3, 5 and 7\". {items} is a comma-separated list.": {
+    "message": "{items} and {last}",
+    "comment": [
+      "Joins row or column numbers, e.g. \"1 to 3, 5 and 7\". {items} is a comma-separated list."
+    ]
+  },
+  "Select by index (Ctrl+G)": "Select by index (Ctrl+G)",
+  "Error: {message}": "Error: {message}",
+  "Nothing to copy": "Nothing to copy",
+  "Variable Not Found": "Variable Not Found",
+  "MATLAB Command Window output for {variableName}": "MATLAB Command Window output for {variableName}",
+  "The MATLAB terminal is unavailable in Visual Studio Code for the Web. To run MATLAB code, use an installed version of Visual Studio Code with MATLAB installed./Shown when a user selects the MATLAB terminal profile in VS Code for the Web. The terminal requires the desktop version of VS Code and a local MATLAB installation.": {
+    "message": "The MATLAB terminal is unavailable in Visual Studio Code for the Web. To run MATLAB code, use an installed version of Visual Studio Code with MATLAB installed.",
+    "comment": [
+      "Shown when a user selects the MATLAB terminal profile in VS Code for the Web. The terminal requires the desktop version of VS Code and a local MATLAB installation."
+    ]
+  },
+  "Change Maximum Variable Count/Button label that opens the setting for how many workspace variables the Workspace panel displays.": {
+    "message": "Change Maximum Variable Count",
+    "comment": [
+      "Button label that opens the setting for how many workspace variables the Workspace panel displays."
+    ]
+  },
+  "Name/Workspace Browser column header for a MATLAB variable name.": {
+    "message": "Name",
+    "comment": [
+      "Workspace Browser column header for a MATLAB variable name."
+    ]
+  },
+  "Value/Workspace Browser column header for a MATLAB variable value.": {
+    "message": "Value",
+    "comment": [
+      "Workspace Browser column header for a MATLAB variable value."
+    ]
+  },
+  "Size/Workspace Browser column header for the dimensions of a MATLAB variable.": {
+    "message": "Size",
+    "comment": [
+      "Workspace Browser column header for the dimensions of a MATLAB variable."
+    ]
+  },
+  "Class/Workspace Browser column header for the MATLAB data type of a variable, such as double, string, or table.": {
+    "message": "Class",
+    "comment": [
+      "Workspace Browser column header for the MATLAB data type of a variable, such as double, string, or table."
+    ]
+  },
+  "MATLAB is not ready": "MATLAB is not ready",
+  "'{variableName}' is not a valid MATLAB variable name. Names must begin with a letter, contain only letters/digits/underscores, and not exceed 2048 characters./The identifier rules describe MATLAB syntax and should not be localized into language-specific identifier rules.": {
+    "message": "'{variableName}' is not a valid MATLAB variable name. Names must begin with a letter, contain only letters/digits/underscores, and not exceed 2048 characters.",
+    "comment": [
+      "The identifier rules describe MATLAB syntax and should not be localized into language-specific identifier rules."
+    ]
+  },
+  "A variable named \"{variableName}\" already exists": "A variable named \"{variableName}\" already exists",
+  "Delete all {variableCount} variables from the workspace?/Confirmation dialog message. Deletes every variable in the MATLAB workspace, including ones the Workspace panel does not display.": {
+    "message": "Delete all {variableCount} variables from the workspace?",
+    "comment": [
+      "Confirmation dialog message. Deletes every variable in the MATLAB workspace, including ones the Workspace panel does not display."
+    ]
+  },
+  "Delete variable \"{variableName}\" from the workspace?": "Delete variable \"{variableName}\" from the workspace?",
+  "Delete {variableCount} variables from the workspace: {variableList} and {moreCount} more?/Confirmation dialog message. {variableList} is a comma-separated list of the first MATLAB variable names; {moreCount} is how many selected variables are not listed.": {
+    "message": "Delete {variableCount} variables from the workspace: {variableList} and {moreCount} more?",
+    "comment": [
+      "Confirmation dialog message. {variableList} is a comma-separated list of the first MATLAB variable names; {moreCount} is how many selected variables are not listed."
+    ]
+  },
+  "Delete {variableCount} variables from the workspace: {variableList}?/Confirmation dialog message. {variableList} is a comma-separated list of the selected MATLAB variable names.": {
+    "message": "Delete {variableCount} variables from the workspace: {variableList}?",
+    "comment": [
+      "Confirmation dialog message. {variableList} is a comma-separated list of the selected MATLAB variable names."
+    ]
+  },
+  "Delete/Confirmation dialog button. Deletes the selected MATLAB workspace variable.": {
+    "message": "Delete",
+    "comment": [
+      "Confirmation dialog button. Deletes the selected MATLAB workspace variable."
+    ]
+  },
+  "Open/Confirmation dialog button. Opens every selected variable in the Variable Viewer.": {
+    "message": "Open",
+    "comment": [
+      "Confirmation dialog button. Opens every selected variable in the Variable Viewer."
+    ]
+  },
+  "You are about to open more than {limit} variables. Opening many variables at once can use a large amount of memory and make MATLAB less responsive. Do you want to continue opening {variableCount} variables?": "You are about to open more than {limit} variables. Opening many variables at once can use a large amount of memory and make MATLAB less responsive. Do you want to continue opening {variableCount} variables?",
+  "The MATLAB workspace contains {workspaceVariables} variables, which exceeds the maximum number of variables to display in the Workspace panel ({maxWorkspaceVariable}).": "The MATLAB workspace contains {workspaceVariables} variables, which exceeds the maximum number of variables to display in the Workspace panel ({maxWorkspaceVariable}).",
+  "Edit failed: {errorMessage}": "Edit failed: {errorMessage}",
+  "Rename failed: {errorMessage}": "Rename failed: {errorMessage}",
+  "Delete failed: {errorMessage}": "Delete failed: {errorMessage}",
+  "Workspace/Title for the MATLAB Workspace panel, which shows variables in the MATLAB workspace.": {
+    "message": "Workspace",
+    "comment": [
+      "Title for the MATLAB Workspace panel, which shows variables in the MATLAB workspace."
+    ]
+  },
+  "MATLAB Version Not Supported": "MATLAB Version Not Supported",
+  "The Workspace panel requires MATLAB {minVersion} or later.": "The Workspace panel requires MATLAB {minVersion} or later.",
+  "Please upgrade your MATLAB installation to use this feature.": "Please upgrade your MATLAB installation to use this feature.",
+  "MATLAB Disconnected": "MATLAB Disconnected",
+  "The workspace browser is not available because MATLAB is not connected.": "The workspace browser is not available because MATLAB is not connected.",
+  "Connect to MATLAB to view workspace variables.": "Connect to MATLAB to view workspace variables.",
+  "Showing {displayedVariableCountToken} of {totalVariableCountToken} variables. /Status text shown when the Workspace panel displays only part of the MATLAB workspace.": {
+    "message": "Showing {displayedVariableCountToken} of {totalVariableCountToken} variables. ",
+    "comment": [
+      "Status text shown when the Workspace panel displays only part of the MATLAB workspace."
+    ]
+  },
+  "Change limit/Link text that opens the setting for the maximum number of workspace variables shown.": {
+    "message": "Change limit",
+    "comment": [
+      "Link text that opens the setting for the maximum number of workspace variables shown."
+    ]
+  },
+  "All {totalVariableCountToken} variables selected./Status text shown when every variable in the MATLAB workspace is selected, including ones the Workspace panel does not display.": {
+    "message": "All {totalVariableCountToken} variables selected.",
+    "comment": [
+      "Status text shown when every variable in the MATLAB workspace is selected, including ones the Workspace panel does not display."
+    ]
+  },
+  "Select all {totalVariableCountToken} variables/Link text that extends the selection to every variable in the MATLAB workspace, including ones the Workspace panel does not display.": {
+    "message": "Select all {totalVariableCountToken} variables",
+    "comment": [
+      "Link text that extends the selection to every variable in the MATLAB workspace, including ones the Workspace panel does not display."
+    ]
+  }
+}

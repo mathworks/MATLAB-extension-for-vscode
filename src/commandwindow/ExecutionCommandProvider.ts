@@ -34,6 +34,16 @@ enum FILE_PATH_STATE {
     NOT_INSTALLED_PKG_SHADOWED_BY_PWD = 19
 }
 
+const CHANGE_FOLDER_BUTTON = vscode.l10n.t({
+    message: 'Change Folder',
+    comment: 'Button label that changes the MATLAB current folder before running the file.'
+})
+
+const CANCEL_RUN_FILE_BUTTON = vscode.l10n.t({
+    message: 'Cancel',
+    comment: 'Button label that cancels the run-file action.'
+})
+
 export default class ExecutionCommandProvider extends BaseService {
     constructor (private readonly _mvm: MVM, private readonly _terminalService: TerminalService, private readonly _telemetryLogger: TelemetryLogger) {
         super();
@@ -157,44 +167,44 @@ export default class ExecutionCommandProvider extends BaseService {
                         case FILE_PATH_STATE.FILE_SHADOWED_BY_MEXFILE:
                         case FILE_PATH_STATE.FILE_SHADOWED_BY_MLXFILE:
                         case FILE_PATH_STATE.FILE_SHADOWED_BY_MLAPPFILE:
-                            cause = 'as it is shadowed by another file in the same folder.'
+                            cause = vscode.l10n.t('Unable to run file as it is shadowed by another file in the same folder.')
                             break;
                         case FILE_PATH_STATE.INVALID_FILENAME_FOR_EXECUTION:
-                            cause = 'as it is not named as a valid MATLAB identifier.'
+                            cause = vscode.l10n.t('Unable to run file as it is not named as a valid MATLAB identifier.')
                             break;
                         case FILE_PATH_STATE.IN_FOLDER_NAMED_PRIVATE:
-                            cause = 'as it is in a private folder.'
+                            cause = vscode.l10n.t('Unable to run file as it is in a private folder.')
                             break;
                         case FILE_PATH_STATE.INVALID_PKG_DEF:
-                            cause = 'as it part of a MATLAB Package with an invalid definition file.'
+                            cause = vscode.l10n.t('Unable to run file as it is part of a MATLAB Package with an invalid definition file.')
                             break;
                         case FILE_PATH_STATE.IN_PKG_REPOSITORY:
-                            cause = 'as it is a part of a package repository.'
+                            cause = vscode.l10n.t('Unable to run file as it is a part of a package repository.')
                             break;
                         case FILE_PATH_STATE.OUT_OF_DATE_PKG:
-                            cause = 'as it is part of a package that is currently out of date and needs to be reloaded.'
+                            cause = vscode.l10n.t('Unable to run file as it is part of a package that is currently out of date and needs to be reloaded.')
                             break;
                         case FILE_PATH_STATE.PKG_PRIVATE_FILE:
-                            cause = 'as it is marked as private within its containing package.'
+                            cause = vscode.l10n.t('Unable to run file as it is marked as private within its containing package.')
                             break;
                         case FILE_PATH_STATE.INCOMPATIBLE_PKG:
-                            cause = 'as it is part of a package that is not compatible with the current MATLAB release.'
+                            cause = vscode.l10n.t('Unable to run file as it is part of a package that is not compatible with the current MATLAB release.')
                             break;
                         case FILE_PATH_STATE.NOT_EXECUTABLE_PKG:
-                            cause = 'as it is part of a package that is not executable.'
+                            cause = vscode.l10n.t('Unable to run file as it is part of a package that is not executable.')
                             break;
                         case FILE_PATH_STATE.MODULAR_PKGS_NOT_SUPPORTED:
-                            cause = 'as it is not in a supported package type.'
+                            cause = vscode.l10n.t('Unable to run file as it is not in a supported package type.')
                             break;
                         case FILE_PATH_STATE.SHADOWED_BY_VAR:
-                            cause = 'as it is shadowed by a variable in the current workspace.'
+                            cause = vscode.l10n.t('Unable to run file as it is shadowed by a variable in the current workspace.')
                             break;
                         case FILE_PATH_STATE.NOT_INSTALLED_PKG:
                         case FILE_PATH_STATE.NOT_INSTALLED_PKG_SHADOWED_BY_PWD:
-                            cause = 'as it is part of a pacakge that has not been installed.'
+                            cause = vscode.l10n.t('Unable to run file as it is part of a package that has not been installed.')
                             break;
                     }
-                    void vscode.window.showErrorMessage('Unable to run file ' + cause);
+                    void vscode.window.showErrorMessage(cause);
             }
         } catch (e) {
 
@@ -208,13 +218,20 @@ export default class ExecutionCommandProvider extends BaseService {
      * @returns
      */
     private async _handleNotOnPath (filePath: string, commandToRun: string): Promise<void> {
-        const choice = await vscode.window.showWarningMessage('File is not found in the current folder or on the MATLAB path.', 'Add to Path', 'Change Folder', 'Cancel');
-        if (choice === undefined || choice === 'Cancel') {
+        const addToPath = vscode.l10n.t({
+            message: 'Add to Path',
+            comment: 'Button label. Path refers to the MATLAB search path.'
+        })
+        const choice = await vscode.window.showWarningMessage(vscode.l10n.t({
+            message: 'File is not found in the current folder or on the MATLAB path.',
+            comment: 'Path refers to the MATLAB search path.'
+        }), addToPath, CHANGE_FOLDER_BUTTON, CANCEL_RUN_FILE_BUTTON);
+        if (choice === undefined || choice === CANCEL_RUN_FILE_BUTTON) {
             return;
         }
 
         const filePathWithoutFilename = path.dirname(filePath);
-        if (choice === 'Add to Path') {
+        if (choice === addToPath) {
             await this._mvm.feval('addpath', 0, [filePathWithoutFilename]);
         } else {
             await this._mvm.feval('cd', 0, [filePathWithoutFilename]);
@@ -224,8 +241,8 @@ export default class ExecutionCommandProvider extends BaseService {
     }
 
     private async _handleShadowedByPwd (filePath: string, commandToRun: string): Promise<void> {
-        const choice = await vscode.window.showWarningMessage('File is shadowed by another file in the current folder.', 'Change Folder', 'Cancel');
-        if (choice === undefined || choice === 'Cancel') {
+        const choice = await vscode.window.showWarningMessage(vscode.l10n.t('File is shadowed by another file in the current folder.'), CHANGE_FOLDER_BUTTON, CANCEL_RUN_FILE_BUTTON);
+        if (choice === undefined || choice === CANCEL_RUN_FILE_BUTTON) {
             return;
         }
         const filePathWithoutFilename = path.dirname(filePath);

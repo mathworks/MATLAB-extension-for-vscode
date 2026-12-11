@@ -32,12 +32,16 @@ export function setupLicensingListeners (client: LanguageClient): void {
     if (!isInitialized) {
         // eslint-disable-next-line @typescript-eslint/no-misused-promises
         licensingUrlNotificationListener = client.onNotification(Notification.LicensingServerUrl, async (url: string) => {
+            const ok = vscode.l10n.t({
+                message: 'OK',
+                comment: 'Button label that opens the system browser to continue MATLAB sign-in.'
+            })
             const result = await vscode.window.showInformationMessage(
-                'Sign in required to open MATLAB. Click OK to open your system browser and sign in.',
-                'OK'
+                vscode.l10n.t('Sign in required to open MATLAB. Click OK to open your system browser and sign in.'),
+                ok
             );
 
-            if (result === 'OK') {
+            if (result === ok) {
                 void openUrlInExternalBrowser(url);
             }
         })
@@ -73,7 +77,10 @@ export function removeLicensingListeners (): void {
  * @param data - The error message data.
  */
 function handleLicensingError (data: string): void {
-    void vscode.window.showErrorMessage(`Licensing failed with error: ${data}`)
+    void vscode.window.showErrorMessage(vscode.l10n.t(
+        'Licensing failed with error: {errorMessage}',
+        { errorMessage: data }
+    ))
 }
 
 /**

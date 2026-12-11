@@ -9,7 +9,7 @@ import {
 
 import ExecutionCommandProvider from './commandwindow/ExecutionCommandProvider'
 import MultiClientNotifier from './commandwindow/MultiClientNotifier'
-import { MVM } from './commandwindow/MVM'
+import { MatlabMVMConnectionState, MVM } from './commandwindow/MVM'
 import TerminalService from './commandwindow/TerminalService'
 import MatlabDebugger from './debug/MatlabDebugger'
 import NotificationConstants from './notifications/NotificationConstants'
@@ -25,15 +25,25 @@ import WorkspaceBrowserProvider from './workspacebrowser/WorkspaceBrowserProvide
 import VariableViewerService from './variableviewer/VariableViewerService'
 import VariableViewerPanelManager from './variableviewer/VariableViewerPanelManager'
 import MatlabProjectService from './services/projects/MatlabProjectService'
+import { LiveScriptPreviewPanel as ClientSidePreviewPanel } from './livescriptpreview/LiveScriptPreviewPanel'
 import MatlabTestService from './services/testing/MatlabTestService'
 
 const CONNECTION_STATUS_COMMAND = 'matlab.changeMatlabConnection'
 const OPEN_SETTINGS_COMMAND = 'workbench.action.openSettings'
 const MATLAB_INSTALL_PATH_SETTING = 'MATLAB.installPath'
 export const CONNECTION_STATUS_LABELS = {
-    CONNECTED: 'MATLAB: Connected',
-    NOT_CONNECTED: 'MATLAB: Not Connected',
-    CONNECTING: 'MATLAB: Establishing Connection'
+    CONNECTED: vscode.l10n.t({
+        message: 'MATLAB: Connected',
+        comment: 'Status bar text indicating that the extension is connected to MATLAB.'
+    }),
+    NOT_CONNECTED: vscode.l10n.t({
+        message: 'MATLAB: Not Connected',
+        comment: 'Status bar text indicating that the extension is not connected to MATLAB.'
+    }),
+    CONNECTING: vscode.l10n.t({
+        message: 'MATLAB: Establishing Connection',
+        comment: 'Status bar text shown while the extension is connecting to MATLAB.'
+    })
 }
 
 export let extension: MatlabExtension | null = null
@@ -131,6 +141,17 @@ class MatlabExtension extends BaseService {
 
         this.own(this.connectionStatusNotification)
 
+        // =============== Setup Live Script Preview =============== //
+        // The session is read through a getter rather than captured, because a
+        // preview outlives any single MATLAB connection: the state is whatever it
+        // is at the moment a `matlab:` link is clicked.
+        const clientSidePreviewPanel = new ClientSidePreviewPanel(context.extensionUri, {
+            isConnected: () => this.mvm.getMatlabState() === MatlabMVMConnectionState.CONNECTED,
+            evaluate: (command: string) => { void this.mvm.eval(command) }
+        })
+        this.own(clientSidePreviewPanel)
+        clientSidePreviewPanel.register()
+
         // =============== Setup VS Code Commands =============== //
         this.own(
             vscode.commands.registerCommand(CONNECTION_STATUS_COMMAND, () => this.handleChangeMatlabConnection()),
@@ -218,9 +239,9 @@ class MatlabExtension extends BaseService {
      * from untrusted workspaces.
      */
     private showUntrustedWorkspaceError (): void {
-        const manageAction = 'Manage Workspace Trust'
+        const manageAction = vscode.l10n.t('Manage Workspace Trust')
         void vscode.window.showErrorMessage(
-            'MATLAB language server cannot run in an untrusted workspace.',
+            vscode.l10n.t('MATLAB language server cannot run in an untrusted workspace.'),
             manageAction
         ).then(choice => {
             if (choice === manageAction) {
@@ -268,7 +289,7 @@ class MatlabExtension extends BaseService {
         // Create and start the language client
         const client = new LanguageClient(
             'matlabls',
-            'MATLAB Language Server',
+            vscode.l10n.t('MATLAB Language Server'),
             serverOptions,
             clientOptions
         )
@@ -294,12 +315,12 @@ class MatlabExtension extends BaseService {
             return
         }
 
-        const connect = 'Connect to MATLAB'
-        const disconnect = 'Disconnect from MATLAB'
+        const connect = vscode.l10n.t('Connect to MATLAB')
+        const disconnect = vscode.l10n.t('Disconnect from MATLAB')
         const options = [connect, disconnect]
 
         const isSignInEnabled = LicensingUtils.isSignInSettingEnabled()
-        const signOut = 'Sign Out of MATLAB'
+        const signOut = vscode.l10n.t('Sign Out of MATLAB')
         const isLicensed = LicensingUtils.getMinimalLicensingInfo() !== ''
         const isMatlabConnecting = this.connectionStatusNotification.text === CONNECTION_STATUS_LABELS.CONNECTING
 
@@ -309,7 +330,7 @@ class MatlabExtension extends BaseService {
         }
 
         void vscode.window.showQuickPick(options, {
-            placeHolder: 'Change MATLAB Connection'
+            placeHolder: vscode.l10n.t('Change MATLAB Connection')
         }).then(choice => {
             if (choice == null) {
                 return
@@ -550,24 +571,30 @@ function getServerArgs (): string[] {
  */
 async function handleEnableSignIn (): Promise<void> {
     const configuration = vscode.workspace.getConfiguration('MATLAB')
-    const enable = 'Enable'
-    const disable = 'Disable'
+    const enable = vscode.l10n.t({
+        message: 'Enable',
+        comment: 'Quick pick option that enables MATLAB Sign In Options.'
+    })
+    const disable = vscode.l10n.t({
+        message: 'Disable',
+        comment: 'Quick pick option that disables MATLAB Sign In Options.'
+    })
 
     const choices = LicensingUtils.isSignInSettingEnabled() ? [disable] : [enable]
 
     const choice = await vscode.window.showQuickPick(choices, {
-        placeHolder: 'Manage Sign In Options'
+        placeHolder: vscode.l10n.t('Manage Sign In Options')
     })
 
     if (choice == null) {
         return
     }
 
-    if (choice === 'Enable') {
+    if (choice === enable) {
         await configuration.update(LicensingUtils.LICENSING_SETTING_NAME, true, vscode.ConfigurationTarget.Global)
-        void vscode.window.showInformationMessage('Sign In Options enabled.')
-    } else if (choice === 'Disable') {
+        void vscode.window.showInformationMessage(vscode.l10n.t('Sign In Options enabled.'))
+    } else if (choice === disable) {
         await configuration.update(LicensingUtils.LICENSING_SETTING_NAME, false, vscode.ConfigurationTarget.Global)
-        void vscode.window.showInformationMessage('Sign In Options disabled.')
+        void vscode.window.showInformationMessage(vscode.l10n.t('Sign In Options disabled.'))
     }
 }

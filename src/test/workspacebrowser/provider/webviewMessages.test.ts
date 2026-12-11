@@ -1,13 +1,14 @@
 // Copyright 2026 The MathWorks, Inc.
 
 // Tests for webview message handling in WorkspaceBrowserProvider.
-// Verifies that 'ready', 'editValue', 'renameVariable', 'deleteVariable',
+// Verifies that 'ready', 'editValue', 'renameVariable', 'deleteVariables',
 // and 'stateChanged' messages from the webview trigger the correct actions.
 
 import { expect } from 'chai'
 import * as sinon from 'sinon'
 import * as vscode from 'vscode'
 import { createProviderTestHarness } from './helpers'
+import WorkspaceBrowserProvider, { OPEN_WITHOUT_ASKING_LIMIT } from '../../../workspacebrowser/WorkspaceBrowserProvider'
 
 suite('WorkspaceBrowserProvider — webview messages', () => {
     teardown(() => {
@@ -218,19 +219,21 @@ suite('WorkspaceBrowserProvider — webview messages', () => {
         })
     })
 
-    // ── deleteVariable ──────────────────────────────────────────────
-    // deleteVariable shows a confirmation dialog before clearing. If the user
+    // ── deleteVariables ──────────────────────────────────────────────
+    // deleteVariables shows a confirmation dialog before clearing. If the user
     // cancels, no action is taken. If confirmed, evalin clears the variable
     // from the active workspace ('base' or 'caller' during debug).
 
-    suite('deleteVariable message', () => {
+    suite('deleteVariables message', () => {
         test('calls mvm.feval with clear when user confirms', async () => {
             const { webviewHandler, mvm } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            const deleteButton = 'Delete'
+            const showWarning = sinon.stub(vscode.window, 'showWarningMessage').resolves(deleteButton as unknown as vscode.MessageItem)
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
+            expect(showWarning.firstCall.args[2]).to.equal(deleteButton)
             expect(mvm.feval.calledOnce).to.be.true
             expect(mvm.feval.firstCall.args[0]).to.equal('evalin')
             expect(mvm.feval.firstCall.args[2]).to.deep.include("clear('x');")
@@ -240,7 +243,7 @@ suite('WorkspaceBrowserProvider — webview messages', () => {
             const { webviewHandler, mvm } = createProviderTestHarness({ captureWebviewHandler: true })
             sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(mvm.feval.called).to.be.false
@@ -248,12 +251,12 @@ suite('WorkspaceBrowserProvider — webview messages', () => {
 
         test('posts operationError and shows toast when feval throws', async () => {
             const { webviewHandler, mvm, postMessage } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
             mvm.feval.rejects(new Error('MATLAB error'))
             const showError = sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined)
             postMessage.resetHistory()
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             const errorMsg = postMessage.getCalls().find(
@@ -268,11 +271,11 @@ suite('WorkspaceBrowserProvider — webview messages', () => {
 
         test('shows toast notification when feval returns error', async () => {
             const { webviewHandler, mvm } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
             mvm.feval.resolves({ error: { id: 'MATLAB:err', msg: 'Cannot clear protected variable', status: 'error' } })
             const showError = sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined)
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(showError.calledOnce).to.be.true
@@ -297,6 +300,130 @@ suite('WorkspaceBrowserProvider — webview messages', () => {
             expect(context.workspaceState.update.calledOnce).to.be.true
             expect(context.workspaceState.update.firstCall.args[0]).to.equal('wsb-state')
             expect(context.workspaceState.update.firstCall.args[1]).to.deep.equal(state)
+        })
+    })
+
+    // ── Multi-variable actions ──
+    // Several selected variables are confirmed once and cleared with one command; opens go in
+    // display order and ask first above the limit; all-variables actions use the host's full list.
+
+    suite('multi-variable actions', () => {
+        async function settle (): Promise<void> {
+            for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 0))
+        }
+
+        // One clear for every name, so MATLAB runs one command and the browser refreshes once
+        test('deleteVariables clears every name with one command', async () => {
+            const { webviewHandler, mvm } = createProviderTestHarness({ captureWebviewHandler: true })
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
+
+            webviewHandler({ type: 'deleteVariables', variables: ['a', 'b', 'c'] })
+            await settle()
+
+            expect(mvm.feval.calledOnce).to.be.true
+            expect(mvm.feval.firstCall.args[2]).to.deep.include("clear('a','b','c');")
+        })
+
+        // One name keeps the single-variable text; several list the count and the names
+        test('the confirmation names the count and the variables', async () => {
+            const { webviewHandler } = createProviderTestHarness({ captureWebviewHandler: true })
+            const confirm = sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
+
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
+            webviewHandler({ type: 'deleteVariables', variables: ['a', 'b', 'c'] })
+            await settle()
+
+            expect(confirm.firstCall.args[0]).to.equal('Delete variable "x" from the workspace?')
+            expect(confirm.secondCall.args[0]).to.equal('Delete 3 variables from the workspace: a, b, c?')
+        })
+
+        // A long list stops at 10 names so the dialog stays readable
+        test('a confirmation for more than 10 names lists 10 and the remainder', () => {
+            const names = Array.from({ length: 15 }, (_v: unknown, i: number) => `v${i + 1}`)
+            const message = WorkspaceBrowserProvider.formatDeleteConfirmation(names)
+            expect(message).to.equal('Delete 15 variables from the workspace: v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 and 5 more?')
+        })
+
+        // A name MATLAB could never report is refused before it can become part of a command. The
+        // webview is told the delete didn't happen, so it forgets the delete it was waiting for
+        test('deleteVariables with an invalid name clears nothing and tells the webview', async () => {
+            const { webviewHandler, mvm, postMessage } = createProviderTestHarness({ captureWebviewHandler: true })
+            const confirm = sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
+
+            webviewHandler({ type: 'deleteVariables', variables: ['a', "b'); delete('x"] })
+            await settle()
+
+            expect(confirm.called).to.be.false
+            expect(mvm.feval.called).to.be.false
+            expect(postMessage.calledWith({ type: 'deleteCancelled' })).to.be.true
+        })
+
+        // Cancelling the confirmation must reach the webview for the same reason
+        test('cancelling the delete confirmation tells the webview', async () => {
+            const { webviewHandler, mvm, postMessage } = createProviderTestHarness({ captureWebviewHandler: true })
+            sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
+
+            webviewHandler({ type: 'deleteVariables', variables: ['a', 'b'] })
+            await settle()
+
+            expect(mvm.feval.called).to.be.false
+            expect(postMessage.calledWith({ type: 'deleteCancelled' })).to.be.true
+        })
+
+        // Deleting every variable runs plain clear, never clear all, so functions and globals survive
+        test('deleteAllVariables confirms with the total and runs clear', async () => {
+            const { webviewHandler, serverHandler, mvm } = createProviderTestHarness({ captureWebviewHandler: true })
+            serverHandler({ type: 'Size', rowCount: 1500, columnCount: 4 })
+            const confirm = sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
+
+            webviewHandler({ type: 'deleteAllVariables' })
+            await settle()
+
+            expect(confirm.firstCall.args[0]).to.equal('Delete all 1,500 variables from the workspace?')
+            expect(mvm.feval.firstCall.args[2]).to.deep.include('clear;')
+        })
+
+        // Tabs open top to bottom, each after the previous one
+        test('openVariables opens each variable in order without asking at the limit', async () => {
+            const { webviewHandler } = createProviderTestHarness({ captureWebviewHandler: true })
+            const confirm = sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
+            const executeCommand = sinon.stub(vscode.commands, 'executeCommand').resolves(undefined)
+            const names = Array.from({ length: OPEN_WITHOUT_ASKING_LIMIT }, (_v: unknown, i: number) => `v${i + 1}`)
+
+            webviewHandler({ type: 'openVariables', variables: names })
+            await settle()
+
+            expect(confirm.called).to.be.false
+            expect(executeCommand.getCalls().map((c: sinon.SinonSpyCall) => c.args[1])).to.deep.equal(names)
+        })
+
+        // Above 30 the user is warned about memory and asked first, and Cancel opens nothing. The full text
+        // is checked because it names both the limit and the number about to open
+        test('openVariables above the limit asks first and opens nothing on cancel', async () => {
+            const { webviewHandler } = createProviderTestHarness({ captureWebviewHandler: true })
+            const confirm = sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
+            const executeCommand = sinon.stub(vscode.commands, 'executeCommand').resolves(undefined)
+            const names = Array.from({ length: OPEN_WITHOUT_ASKING_LIMIT + 1 }, (_v: unknown, i: number) => `v${i + 1}`)
+
+            webviewHandler({ type: 'openVariables', variables: names })
+            await settle()
+
+            expect(confirm.firstCall.args[0]).to.equal(
+                'You are about to open more than 30 variables. Opening many variables at once can use a large amount of memory and make MATLAB less responsive. Do you want to continue opening 31 variables?'
+            )
+            expect(executeCommand.called).to.be.false
+        })
+
+        // The host copies every name, including ones past the display limit, in sort order
+        test('copyAllVariableNames writes every cached name tab-separated', async () => {
+            const { webviewHandler, serverHandler } = createProviderTestHarness({ captureWebviewHandler: true })
+            serverHandler({ type: 'Data', data: [{ Name: 'b', Class: 'double', Size: '1x1', Value: '1' }, { Name: 'a', Class: 'double', Size: '1x1', Value: '2' }] })
+            const writeText = sinon.stub(vscode.env.clipboard, 'writeText').resolves()
+
+            webviewHandler({ type: 'copyAllVariableNames' })
+            await settle()
+
+            expect(writeText.calledOnceWith('b\ta')).to.be.true
         })
     })
 })

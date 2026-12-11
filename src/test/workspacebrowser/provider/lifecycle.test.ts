@@ -120,6 +120,7 @@ suite('WorkspaceBrowserProvider — lifecycle', () => {
             // Full HTML includes the table structure and bundle script
             expect(webviewView.webview.html).to.include('wsb-table')
             expect(webviewView.webview.html).to.include('bundle.js')
+            expect(webviewView.webview.html).to.include('id="vscode-l10n-bundle"')
         })
     })
 

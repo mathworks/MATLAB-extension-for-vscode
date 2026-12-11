@@ -1,6 +1,7 @@
 // Copyright 2026 The MathWorks, Inc.
 
 import { ContentRenderer, ExtToVVWebview, VVWebviewToExt } from './types'
+import * as l10n from '@vscode/l10n'
 
 interface VsCodeApi { postMessage: (msg: VVWebviewToExt) => void }
 
@@ -25,7 +26,7 @@ export class UnsupportedRenderer implements ContentRenderer {
             </div>
         `
         this.previewText = container.querySelector('.vv-preview-text') as HTMLPreElement
-        this.previewText.setAttribute('aria-label', 'MATLAB Command Window output for ' + this.varName)
+        this.updateAriaLabel()
     }
 
     handleMessage (msg: ExtToVVWebview): void {
@@ -40,9 +41,7 @@ export class UnsupportedRenderer implements ContentRenderer {
 
     setVarName (newName: string): void {
         this.varName = newName
-        if (this.previewText != null) {
-            this.previewText.setAttribute('aria-label', 'MATLAB Command Window output for ' + newName)
-        }
+        this.updateAriaLabel()
     }
 
     onMatlabState (_connected: boolean, _idle: boolean): void {
@@ -55,5 +54,11 @@ export class UnsupportedRenderer implements ContentRenderer {
         }
         this.container = null
         this.previewText = null
+    }
+
+    private updateAriaLabel (): void {
+        if (this.previewText != null) {
+            this.previewText.setAttribute('aria-label', l10n.t('MATLAB Command Window output for {variableName}', { variableName: this.varName }))
+        }
     }
 }

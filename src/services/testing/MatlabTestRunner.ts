@@ -23,7 +23,7 @@ export default class MatlabTestRunner extends BaseService {
         super()
 
         this.runProfile = this.controller.createRunProfile(
-            'Run Tests',
+            vscode.l10n.t('Run Tests'),
             vscode.TestRunProfileKind.Run,
             (request, token) => this.runTests(request, token)
         )
@@ -44,7 +44,7 @@ export default class MatlabTestRunner extends BaseService {
             }),
             this.mvm.on(MVM.Events.stateChanged, (oldState: MatlabMVMConnectionState, newState: MatlabMVMConnectionState) => {
                 if (newState === MatlabMVMConnectionState.DISCONNECTED) {
-                    this.endAllActiveRuns('MATLAB disconnected')
+                    this.endAllActiveRuns(vscode.l10n.t('MATLAB disconnected'))
                 }
             })
         )
@@ -57,7 +57,7 @@ export default class MatlabTestRunner extends BaseService {
 
     private async runTests (request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {
         if (this.mvm.getMatlabState() !== MatlabMVMConnectionState.CONNECTED) {
-            void vscode.window.showWarningMessage('Connect to MATLAB to run tests.')
+            void vscode.window.showWarningMessage(vscode.l10n.t('Connect to MATLAB to run tests.'))
             return
         }
 
@@ -148,11 +148,11 @@ export default class MatlabTestRunner extends BaseService {
     private buildTestMessages (diagnostics: unknown): vscode.TestMessage[] {
         const diagArray = this.unwrapDiagnostics(diagnostics)
         if (diagArray.length === 0) {
-            return [new vscode.TestMessage('Test failed')]
+            return [new vscode.TestMessage(vscode.l10n.t('Test failed'))]
         }
 
         return diagArray.map((diag: Record<string, unknown>) => {
-            const msgText = (diag.message as string) ?? 'Test failed'
+            const msgText = (diag.message as string) ?? vscode.l10n.t('Test failed')
             const message = new vscode.TestMessage(msgText)
             const failedInFile = diag.failedInFile as string
             const failedOnLine = diag.failedOnLine as number
@@ -184,7 +184,7 @@ export default class MatlabTestRunner extends BaseService {
         if (run == null) return
 
         if (data.error != null) {
-            void vscode.window.showErrorMessage(`MATLAB test run failed: ${data.error}`)
+            void vscode.window.showErrorMessage(vscode.l10n.t('MATLAB test run failed: {error}', { error: data.error }))
         }
 
         run.end()
@@ -193,7 +193,7 @@ export default class MatlabTestRunner extends BaseService {
 
     private endAllActiveRuns (error: string): void {
         for (const [runId, run] of this.activeRuns) {
-            void vscode.window.showErrorMessage(`MATLAB test run failed: ${error}`)
+            void vscode.window.showErrorMessage(vscode.l10n.t('MATLAB test run failed: {error}', { error }))
             run.end()
             this.activeRuns.delete(runId)
         }
