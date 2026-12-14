@@ -3,6 +3,7 @@
 import { ContentRenderer, ExtToVVWebview, VVWebviewToExt, GridViewState, VariableMetadata, RendererType } from './types'
 import { GridRenderer } from './webview-grid'
 import { UnsupportedRenderer } from './webview-unsupported'
+import * as l10n from '@vscode/l10n'
 
 interface VsCodeApi {
     postMessage: (msg: VVWebviewToExt) => void
@@ -153,8 +154,8 @@ export class PanelHost {
         this.api.setState(null)
         if (this.contentRoot != null) {
             this.contentRoot.innerHTML = `<div class="vv-deleted-message" role="status" tabindex="-1">
-                <h3>Variable Not Found</h3>
-                <p>The variable '${this.escapeHtml(deletedVarName)}' does not exist.</p>
+                <h3>${this.escapeHtml(l10n.t('Variable Not Found'))}</h3>
+                <p>${this.escapeHtml(l10n.t("The variable '{variableName}' does not exist.", { variableName: deletedVarName }))}</p>
             </div>`
             const deletedMsg = this.contentRoot.querySelector<HTMLElement>('.vv-deleted-message')
             if (deletedMsg != null) {

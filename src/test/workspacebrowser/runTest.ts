@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom'
 import * as Mocha from 'mocha'
 import * as glob from 'glob'
 import mock = require('mock-require')
+import { mockL10n } from '../helpers/mockL10n'
 
 // ── Mock vscode module ──────────────────────────────────────────
 // Must be registered before any imports that depend on it.
@@ -32,9 +33,14 @@ mock('vscode', {
         registerCommand: () => ({ dispose: () => {} }),
         executeCommand: () => Promise.resolve()
     },
+    env: {
+        clipboard: { writeText: () => Promise.resolve() },
+        language: 'en'
+    },
     Uri: {
         joinPath: (...args: unknown[]) => ({ toString: () => args.join('/') })
     },
+    l10n: mockL10n,
     Disposable: class { dispose (): void {} },
     EventEmitter: class {
         private listeners: Array<(...args: unknown[]) => void> = []
@@ -90,9 +96,46 @@ if (typeof (global as unknown as Record<string, unknown>).CSS === 'undefined') {
 (global as unknown as Record<string, { escape: (s: string) => string }>).CSS.escape =
     (s: string) => s.replace(/([^\w-])/g, '\\$1')
 
-// requestAnimationFrame is not available in Node.js
+// PointerEvent is not implemented in jsdom 26 — a MouseEvent subclass carrying the pointer fields the
+// row drag reads. MouseEvent already provides button, buttons, clientX/Y and the modifier keys.
+class PointerEventStandIn extends dom.window.MouseEvent {
+    readonly pointerId: number
+    readonly pointerType: string
+
+    constructor (type: string, init: PointerEventInit) {
+        super(type, init)
+        this.pointerId = init.pointerId ?? 1
+        this.pointerType = init.pointerType ?? 'mouse'
+    }
+}
+(global as unknown as Record<string, unknown>).PointerEvent = PointerEventStandIn
+;(dom.window as unknown as Record<string, unknown>).PointerEvent = PointerEventStandIn
+
+// Pointer capture is not implemented in jsdom — record the captured pointer ids per element. Releasing a
+// captured pointer fires lostpointercapture, as browsers do, so drag sessions see the same event order.
+const capturedPointers = new WeakMap<Element, Set<number>>()
+const elementPrototype = dom.window.Element.prototype
+elementPrototype.setPointerCapture = function (this: Element, pointerId: number): void {
+    const ids = capturedPointers.get(this) ?? new Set<number>()
+    ids.add(pointerId)
+    capturedPointers.set(this, ids)
+}
+elementPrototype.hasPointerCapture = function (this: Element, pointerId: number): boolean {
+    return capturedPointers.get(this)?.has(pointerId) ?? false
+}
+elementPrototype.releasePointerCapture = function (this: Element, pointerId: number): void {
+    const ids = capturedPointers.get(this)
+    if (ids == null || !ids.has(pointerId)) return
+    ids.delete(pointerId)
+    this.dispatchEvent(new PointerEventStandIn('lostpointercapture', { pointerId }))
+}
+
+// requestAnimationFrame / cancelAnimationFrame are not available in Node.js
 ;(global as unknown as Record<string, unknown>).requestAnimationFrame = (callback: FrameRequestCallback) => {
     return setTimeout(callback, 16)
+}
+;(global as unknown as Record<string, unknown>).cancelAnimationFrame = (id: number) => {
+    clearTimeout(id)
 }
 
 // ── Run Mocha ───────────────────────────────────────────────────

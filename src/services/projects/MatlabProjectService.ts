@@ -82,9 +82,9 @@ export default class MatlabProjectService extends BaseService {
                 canSelectFolders: false,
                 canSelectMany: false,
                 filters: {
-                    'MATLAB Projects': ['prj', 'toml']
+                    [vscode.l10n.t('MATLAB Projects')]: ['prj', 'toml']
                 },
-                title: 'Open MATLAB project'
+                title: vscode.l10n.t('Open MATLAB project')
             })
 
             if (selectedFiles === undefined || selectedFiles.length === 0) {
@@ -164,8 +164,8 @@ export default class MatlabProjectService extends BaseService {
     private async handleNewProject (folderUri?: vscode.Uri): Promise<void> {
         // Prompt the user for a project name
         const projectName = await vscode.window.showInputBox({
-            placeHolder: 'Enter project name',
-            prompt: 'Create a new MATLAB project'
+            placeHolder: vscode.l10n.t('Enter project name'),
+            prompt: vscode.l10n.t('Create a new MATLAB project')
         })
 
         if (projectName === undefined || projectName.trim() === '') {
@@ -179,7 +179,7 @@ export default class MatlabProjectService extends BaseService {
                 canSelectFiles: false,
                 canSelectFolders: true,
                 canSelectMany: false,
-                title: 'Select project folder'
+                title: vscode.l10n.t('Select project folder')
             })
 
             if (selectedFolder === undefined || selectedFolder.length === 0) {
@@ -217,17 +217,17 @@ export default class MatlabProjectService extends BaseService {
      * with relevant options based on whether a project is currently open.
      */
     private async handleProjectActions (): Promise<void> {
-        const placeHolder = 'Select a project action'
+        const placeHolder = vscode.l10n.t('Select a project action')
 
         if (this.isProjectOpen) {
-            const options = ['Close Project']
+            const options = [vscode.l10n.t('Close Project')]
             const selectedAction = await vscode.window.showQuickPick(options, { placeHolder })
 
             if (selectedAction === options[0]) { // Close Project
                 await this.handleCloseProject()
             }
         } else {
-            const options = ['New Project', 'Open Project']
+            const options = [vscode.l10n.t('New Project'), vscode.l10n.t('Open Project')]
             const selectedAction = await vscode.window.showQuickPick(options, { placeHolder })
 
             if (selectedAction === options[0]) { // New Project
@@ -239,12 +239,15 @@ export default class MatlabProjectService extends BaseService {
     }
 
     private updateUiOnProjectOpening (): void {
-        this.projectOpenStatusNotification.text = 'Opening MATLAB project...'
+        this.projectOpenStatusNotification.text = vscode.l10n.t('Opening MATLAB project...')
         this.projectOpenStatusNotification.show()
     }
 
     private updateUiOnProjectOpen (projectName: string): void {
-        this.projectOpenStatusNotification.text = `MATLAB project: ${projectName}`
+        this.projectOpenStatusNotification.text = vscode.l10n.t(
+            'MATLAB project: {projectName}',
+            { projectName }
+        )
         this.projectOpenStatusNotification.show()
 
         void vscode.commands.executeCommand('setContext', 'matlab.project.isOpen', true)

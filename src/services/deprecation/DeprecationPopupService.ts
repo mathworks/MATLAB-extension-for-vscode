@@ -61,6 +61,9 @@ interface StoredPopupConfig {
 
 const GLOBAL_STORAGE_KEY = 'matlab.deprecation.popup'
 
+const getDoNotShowAgainOption = (matlabVersion: string): string =>
+    vscode.l10n.t('Do not show again for {matlabVersion}', { matlabVersion });
+
 /**
  * Service to handle notifications from the MATLAB language server when a
  * launched MATLAB version is no longer supported (or is on a deprecation
@@ -154,16 +157,37 @@ export default class DeprecationPopupService extends BaseService {
      */
     private getPopupInfo (deprecationType: DeprecationType, deprecationInfo: DeprecationInfo): PopupInfo {
         let message = ''
-        const options = ['Dismiss']
+        const options = [vscode.l10n.t({
+            message: 'Dismiss',
+            comment: 'Button label that closes the deprecation warning without taking action.'
+        })]
 
         if (deprecationType === DeprecationType.NEVER_SUPPORTED) {
-            message = `This extension does not support MATLAB ${deprecationInfo.matlabVersion}. To use advanced features or run MATLAB code, install MATLAB ${deprecationInfo.minVersion} or later.`
+            message = vscode.l10n.t(
+                'This extension does not support MATLAB {matlabVersion}. To use advanced features or run MATLAB code, install MATLAB {minimumMatlabVersion} or later.',
+                {
+                    matlabVersion: deprecationInfo.matlabVersion,
+                    minimumMatlabVersion: deprecationInfo.minVersion
+                }
+            )
         } else if (deprecationType === DeprecationType.DEPRECATED) {
-            message = `This extension no longer supports MATLAB ${deprecationInfo.matlabVersion}. To use advanced features or run MATLAB code, use a previous version of this extension or install MATLAB ${deprecationInfo.minVersion} or later.`
-            options.push(`Do not show again for ${deprecationInfo.matlabVersion}`)
+            message = vscode.l10n.t(
+                'This extension no longer supports MATLAB {matlabVersion}. To use advanced features or run MATLAB code, use a previous version of this extension or install MATLAB {minimumMatlabVersion} or later.',
+                {
+                    matlabVersion: deprecationInfo.matlabVersion,
+                    minimumMatlabVersion: deprecationInfo.minVersion
+                }
+            )
+            options.push(getDoNotShowAgainOption(deprecationInfo.matlabVersion))
         } else if (deprecationType === DeprecationType.TO_BE_DEPRECATED) {
-            message = `This extension will no longer support MATLAB ${deprecationInfo.matlabVersion} in a future release. To use advanced features or run MATLAB code, you will need to have MATLAB ${deprecationInfo.futureMinVersion} or later installed.`
-            options.push(`Do not show again for ${deprecationInfo.matlabVersion}`)
+            message = vscode.l10n.t(
+                'This extension will no longer support MATLAB {matlabVersion} in a future release. To use advanced features or run MATLAB code, you will need to have MATLAB {futureMinimumMatlabVersion} or later installed.',
+                {
+                    matlabVersion: deprecationInfo.matlabVersion,
+                    futureMinimumMatlabVersion: deprecationInfo.futureMinVersion
+                }
+            )
+            options.push(getDoNotShowAgainOption(deprecationInfo.matlabVersion))
         }
 
         return {
@@ -186,7 +210,7 @@ export default class DeprecationPopupService extends BaseService {
             return
         }
 
-        if (choice?.startsWith('Do not show again for')) {
+        if (choice === getDoNotShowAgainOption(deprecationInfo.matlabVersion)) {
             // Need to update the stored config to hide this popup for this scenario
             let config: StoredPopupConfig | undefined = this.context.globalState.get(GLOBAL_STORAGE_KEY)
 

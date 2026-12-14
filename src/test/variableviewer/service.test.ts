@@ -70,7 +70,7 @@ suite('VariableViewerService', () => {
     test('sendRequest forwards request via VVClientMessage notification', () => {
         const { service, notifier } = createServiceHarness()
 
-        const request: VVClientRequest = { type: 'QueryVariable', varName: 'myVar' }
+        const request: VVClientRequest = { type: 'QueryVariable', varName: 'myVar', pageRows: 50, pageCols: 20 }
         service.sendRequest(request)
 
         expect(notifier.sendNotification.calledOnce).to.equal(true)

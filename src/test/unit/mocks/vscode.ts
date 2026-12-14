@@ -3,6 +3,8 @@
 
 /* eslint-disable @typescript-eslint/no-empty-function, @typescript-eslint/no-explicit-any */
 
+import { mockL10n } from '../../helpers/mockL10n'
+
 export class Disposable {
     private readonly callOnDispose: () => void
     constructor (callOnDispose: () => void = () => {}) {
@@ -136,6 +138,7 @@ export function _resetConfigListeners (): void {
 }
 
 export const env = {
+    language: 'en',
     get isTelemetryEnabled () { return _state.isTelemetryEnabled },
     get sessionId () { return _state.sessionId },
     clipboard: {
@@ -143,6 +146,8 @@ export const env = {
         writeText: async () => {}
     }
 }
+
+export const l10n = mockL10n
 
 export const window = {
     showWarningMessage: async (_msg: string) => undefined,

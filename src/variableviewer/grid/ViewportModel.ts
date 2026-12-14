@@ -2,6 +2,7 @@
 
 import { GridConfig, DEFAULT_CONFIG } from './GridConfig'
 import { ColumnLayout } from './ColumnLayout'
+import { MatlabCellCoord } from '../types'
 
 /** A 0-based row/column range representing which cells are currently within a region. */
 export interface ViewportRange {
@@ -39,6 +40,41 @@ export class ViewportModel {
     setDimensions (numRows: number, numCols: number): void {
         this.numRows = numRows
         this.numCols = numCols
+    }
+
+    /**
+     * Returns the content y-offset of the top of a row. Every pixel-to-row conversion goes through this
+     * method and rowAtContentY, so that scroll scaling for very tall variables changes only these two.
+     * @param row - 1-based row.
+     * @returns Offset in pixels from the top of the grid content.
+     */
+    rowTop (row: number): number {
+        return (row - 1) * this.config.rowHeight
+    }
+
+    /**
+     * Returns the 1-based row at a content y-offset, without clamping to the grid.
+     * @param y - Offset in pixels from the top of the grid content.
+     * @returns The 1-based row containing that offset.
+     */
+    rowAtContentY (y: number): number {
+        return Math.floor(y / this.config.rowHeight) + 1
+    }
+
+    /**
+     * Returns the cell at a point in grid-content coordinates, clamped to the grid. Hit-testing uses
+     * coordinates, not the event target: during a drag the pointer may be outside the grid, over a
+     * header, or over a pool cell that has just been reused for another cell. Clamping makes a drag past
+     * the edge stop at the first or last row and column.
+     * @param contentX - x offset from the left of the grid content (client x − scroll area left + scrollLeft).
+     * @param contentY - y offset from the top of the grid content (client y − scroll area top + scrollTop).
+     * @param columnLayout - The current column layout.
+     * @returns The 1-based cell under the point.
+     */
+    cellAtContentPoint (contentX: number, contentY: number, columnLayout: ColumnLayout): MatlabCellCoord {
+        const row = Math.min(this.numRows, Math.max(1, this.rowAtContentY(contentY)))
+        const col = Math.min(this.numCols, Math.max(1, columnLayout.findColAtOffset(contentX) + 1))
+        return { row, col }
     }
 
     /**

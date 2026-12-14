@@ -118,9 +118,9 @@ export default class DefaultEditorService extends BaseService {
      * @param matlabConfig VsCode Workspace object for MATLAB extension configuration
      */
     public async handleVsCodePathError (matlabConfig: vscode.WorkspaceConfiguration): Promise<void> {
-        const message = 'Unable to set MATLAB default editor to Visual Studio Code. Check that VS Code is installed in a default location or add it to the system PATH.'
+        const message = vscode.l10n.t('Unable to set MATLAB default editor to Visual Studio Code. Check that VS Code is installed in a default location or add it to the system PATH.')
         const availableCmds = await vscode.commands.getCommands()
-        const options = ['Add VS Code to PATH']
+        const options = [vscode.l10n.t('Add VS Code to PATH')]
 
         if (availableCmds.includes('workbench.action.installCommandLine')) {
             vscode.window.showErrorMessage(message, ...options).then(choice => {

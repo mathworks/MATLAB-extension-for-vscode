@@ -387,4 +387,115 @@ describe('MatlabTestDiscovery', () => {
             assert.deepStrictEqual(mockContext._state['matlab.testing.folders'], ['/workspace/tests'], 'sources should be untouched')
         })
     })
+
+    // "Add Test File/Folder" boundary: our code's job is to call VS Code's open
+    // dialog with the right options — the dialog itself (file explorer, picking) is
+    // owned by VS Code and is not tested here.
+    describe('add test sources — dialog boundary', () => {
+        it('should open a file-selection dialog when adding a test file', async () => {
+            const openDialog = sinon.stub(vscode.window, 'showOpenDialog').resolves(undefined)
+
+            await construct().addTestFile()
+
+            sinon.assert.calledOnce(openDialog)
+            const options = openDialog.firstCall.args[0]
+            assert.strictEqual(options.canSelectFiles, true)
+            assert.strictEqual(options.canSelectFolders, false)
+            assert.deepStrictEqual(options.filters, { 'MATLAB Files': ['m'] })
+        })
+
+        it('should open a folder-selection dialog when adding a test folder', async () => {
+            const openDialog = sinon.stub(vscode.window, 'showOpenDialog').resolves(undefined)
+
+            await construct().addTestFolder()
+
+            sinon.assert.calledOnce(openDialog)
+            const options = openDialog.firstCall.args[0]
+            assert.strictEqual(options.canSelectFiles, false)
+            assert.strictEqual(options.canSelectFolders, true)
+        })
+
+        it('should not persist or discover when the dialog is cancelled', async () => {
+            sinon.stub(vscode.window, 'showOpenDialog').resolves(undefined)
+
+            await construct().addTestFile()
+
+            sinon.assert.notCalled(mockMvm.feval)
+            assert.strictEqual(controller.items.size, 0, 'tree should stay empty')
+            assert.strictEqual(mockContext._state['matlab.testing.files'], undefined, 'nothing should be persisted')
+        })
+    })
+
+    // Given a selection returned by the dialog, our code's job is to persist it and
+    // run discovery, landing the discovered tests in the TestController tree. (That
+    // the tree then renders in the Testing panel is owned by VS Code.)
+    describe('add test sources — discovery after selection', () => {
+        it('should persist and discover a selected file into the tree', async () => {
+            sinon.stub(vscode.window, 'showOpenDialog').resolves([vscode.Uri.file('/test/TestA.m')])
+
+            await construct().addTestFile()
+
+            assert.deepStrictEqual(mockContext._state['matlab.testing.files'], ['/test/TestA.m'], 'file source should be persisted')
+            sinon.assert.calledWith(mockMvm.feval, 'matlabls.handlers.testing.discoverTests', 1, [
+                { mwtype: 'string', mwsize: [1, 1], mwdata: ['/test/TestA.m'] },
+                'file'
+            ])
+
+            const fileItem = controller.items.get('/test/TestA.m')
+            assert.ok(fileItem != null, 'file node should be added to the tree')
+            assert.strictEqual(fileItem.label, 'TestA.m')
+
+            const methodItem = fileItem.children.get('TestA/testMethod1')
+            assert.ok(methodItem != null, 'method node should be added under the file')
+            assert.strictEqual(methodItem.label, 'testMethod1')
+        })
+
+        it('should persist and discover a selected folder into the tree', async () => {
+            sinon.stub(vscode.window, 'showOpenDialog').resolves([vscode.Uri.file('/workspace/tests')])
+
+            await construct().addTestFolder()
+
+            assert.deepStrictEqual(mockContext._state['matlab.testing.folders'], ['/workspace/tests'], 'folder source should be persisted')
+            sinon.assert.calledWith(mockMvm.feval, 'matlabls.handlers.testing.discoverTests', 1, [
+                { mwtype: 'string', mwsize: [1, 1], mwdata: ['/workspace/tests'] },
+                'folder'
+            ])
+            assert.ok(controller.items.get('/test/TestA.m') != null, 'discovered test should appear in the tree')
+        })
+
+        it('should clear a prior exclusion when the same file is re-added', async () => {
+            mockContext._state['matlab.testing.excludedFiles'] = ['/test/TestA.m']
+            sinon.stub(vscode.window, 'showOpenDialog').resolves([vscode.Uri.file('/test/TestA.m')])
+
+            await construct().addTestFile()
+
+            assert.deepStrictEqual(mockContext._state['matlab.testing.excludedFiles'], [], 'exclusion should be cleared')
+            assert.ok(controller.items.get('/test/TestA.m') != null, 're-added file should reappear in the tree')
+        })
+
+        it('should group parameterized tests under a single method node', async () => {
+            mockMvm.feval = sinon.stub().resolves({
+                result: [{
+                    names: ['TestP/testParam(a=1)', 'TestP/testParam(a=2)'],
+                    filenames: ['/test/TestP.m', '/test/TestP.m'],
+                    procedureNames: ['testParam', 'testParam'],
+                    testParentNames: ['TestP', 'TestP'],
+                    parameterizations: ['a=1', 'a=2'],
+                    error: ''
+                }]
+            })
+            sinon.stub(vscode.window, 'showOpenDialog').resolves([vscode.Uri.file('/test/TestP.m')])
+
+            await construct().addTestFile()
+
+            const fileItem = controller.items.get('/test/TestP.m')
+            assert.ok(fileItem != null, 'file node should be added')
+
+            const methodItem = fileItem.children.get('TestP/testParam')
+            assert.ok(methodItem != null, 'parameterizations should be grouped under one method node')
+            assert.strictEqual(methodItem.children.size, 2, 'both parameterizations should be present')
+            assert.ok(methodItem.children.get('TestP/testParam(a=1)') != null)
+            assert.ok(methodItem.children.get('TestP/testParam(a=2)') != null)
+        })
+    })
 })

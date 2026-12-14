@@ -192,7 +192,7 @@ suite('WorkspaceBrowserProvider — telemetry', () => {
             sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined)
             telemetryLogger.logEvent.resetHistory()
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(telemetryLogger.logEvent.calledWith({
@@ -203,10 +203,10 @@ suite('WorkspaceBrowserProvider — telemetry', () => {
 
         test('logs success when delete completes without error', async () => {
             const { webviewHandler, telemetryLogger } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
             telemetryLogger.logEvent.resetHistory()
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(telemetryLogger.logEvent.calledWith({
@@ -217,11 +217,11 @@ suite('WorkspaceBrowserProvider — telemetry', () => {
 
         test('logs notReady when MATLAB is not connected', async () => {
             const { webviewHandler, mvm, telemetryLogger } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
             mvm.getReadyPromise.rejects(new Error('not ready'))
             telemetryLogger.logEvent.resetHistory()
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(telemetryLogger.logEvent.calledWith({
@@ -232,12 +232,12 @@ suite('WorkspaceBrowserProvider — telemetry', () => {
 
         test('logs error when feval returns error response', async () => {
             const { webviewHandler, mvm, telemetryLogger } = createProviderTestHarness({ captureWebviewHandler: true })
-            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as any)
+            sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
             mvm.feval.resolves({ error: { id: 'MATLAB:error', msg: 'bad', status: 'error' } })
             sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined)
             telemetryLogger.logEvent.resetHistory()
 
-            webviewHandler({ type: 'deleteVariable', variable: 'x' })
+            webviewHandler({ type: 'deleteVariables', variables: ['x'] })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(telemetryLogger.logEvent.calledWith({
@@ -296,13 +296,15 @@ suite('WorkspaceBrowserProvider — telemetry', () => {
 
         test('logs when user clicks change-limit via info message toast', async () => {
             const { serverHandler, telemetryLogger } = createProviderTestHarness()
-            const showInfo = sinon.stub(vscode.window, 'showInformationMessage').resolves('Change Maximum Variable Count' as any)
+            const changeLimitButton = 'Change Maximum Variable Count'
+            const showInfo = sinon.stub(vscode.window, 'showInformationMessage').resolves(changeLimitButton as unknown as vscode.MessageItem)
             telemetryLogger.logEvent.resetHistory()
 
             serverHandler({ type: 'Size', rowCount: 600, columnCount: 4 })
             await new Promise(resolve => setTimeout(resolve, 0))
 
             expect(showInfo.calledOnce).to.be.true
+            expect(showInfo.firstCall.args[1]).to.equal(changeLimitButton)
             expect(telemetryLogger.logEvent.calledWith({
                 eventKey: 'ML_VS_CODE_ACTIONS',
                 data: { action_type: 'wsbChangeLimitClicked', result: '' }

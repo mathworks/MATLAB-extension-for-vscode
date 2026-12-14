@@ -47,13 +47,34 @@
     outline: none;
 }
 
+/*
+ * During fast scrolling the compositor moves content before the main thread can
+ * reposition the cell pool, exposing the spacer. Painting a loading placeholder here
+ * makes those exposed regions look like loading cells instead of blank space.
+ */
 .vv-spacer {
     pointer-events: none;
+    /* Border-box sizing keeps the scroll range at data width + padding; the clip keeps the pattern out of the padding */
+    padding-right: var(--vv-scroll-padding);
+    background-clip: content-box;
+    background-color: var(--vscode-editor-background);
+    background-image:
+        linear-gradient(to bottom, transparent calc(var(--vv-row-height) - 1px), var(--vscode-editorGroup-border) calc(var(--vv-row-height) - 1px)),
+        linear-gradient(to right, transparent calc(var(--vv-min-col-width) - 1px), var(--vscode-editorGroup-border) calc(var(--vv-min-col-width) - 1px)),
+        linear-gradient(to right, var(--vscode-editor-background) 20%, transparent 20%, transparent 80%, var(--vscode-editor-background) 80%),
+        linear-gradient(to bottom, transparent calc(50% - 3px), color-mix(in srgb, var(--vscode-editorWidget-border) 40%, transparent) calc(50% - 3px), color-mix(in srgb, var(--vscode-editorWidget-border) 40%, transparent) calc(50% + 3px), transparent calc(50% + 3px));
+    background-size:
+        100% var(--vv-row-height),
+        var(--vv-min-col-width) 100%,
+        var(--vv-min-col-width) var(--vv-row-height),
+        var(--vv-min-col-width) var(--vv-row-height);
 }
 
 .vv-viewport {
     position: absolute;
     pointer-events: auto;
+    /* Opaque so the spacer's placeholder pattern does not show through loaded cells */
+    background: var(--vscode-editor-background);
     overflow: hidden;
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: var(--vscode-editor-font-size, 13px);
@@ -139,6 +160,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     cursor: default;
+    /* Anchors the ::before block edges */
+    position: relative;
 }
 
 .vv-grid-outer[data-dtype="logical"] .vv-cell {
@@ -161,23 +184,202 @@
     border-radius: 3px;
 }
 
-.vv-row:nth-child(even) {
-    background: var(--vscode-list-hoverBackground);
+/*
+ * Even data rows, set from the row number rather than nth-child, because pooled row elements show
+ * different rows as the grid scrolls. The hover colour at full strength reads as a hover highlight,
+ * since the Workspace browser uses it for that, so it is mixed halfway toward the editor background.
+ * Mixing toward the background keeps the stripe subtle in light and dark themes alike. Themes that
+ * leave the hover colour unset (often high contrast) fall back to the table stripe tint.
+ */
+.vv-row-alt {
+    background: color-mix(in srgb, var(--vscode-list-hoverBackground, var(--vscode-keybindingTable-rowsBackground, transparent)) 50%, var(--vscode-editor-background));
 }
 
+/* ── Selection ─────────────────────────────────────────────────── */
+
+/*
+ * Colours per focus state, from VS Code's list tokens (the ones its own tables use). Every token has a
+ * fallback because themes may leave it undefined; an undefined var() without one would make the whole
+ * declaration invalid. Unfocused values come first; the focused grid overrides them.
+ */
+.vv-grid-outer {
+    --vv-sel-fill: var(--vscode-list-inactiveSelectionBackground, transparent);
+    --vv-sel-fg: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground));
+    /* The inactive fill is faint in many themes; a mid-grey edge keeps the selection visible */
+    --vv-sel-edge: var(--vscode-descriptionForeground);
+    --vv-ring-selected: var(--vscode-list-inactiveFocusOutline, var(--vscode-descriptionForeground));
+    --vv-ring-unselected: var(--vscode-list-inactiveFocusOutline, var(--vscode-descriptionForeground));
+    /* Fully selected headers match the cells; var() resolves on this element, so the focused
+       override below carries through */
+    --vv-header-full-bg: var(--vv-sel-fill);
+    --vv-header-full-fg: var(--vv-sel-fg);
+}
+
+.vv-grid-outer.vv-grid-focused {
+    --vv-sel-fill: var(--vscode-list-activeSelectionBackground, transparent);
+    --vv-sel-fg: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+    --vv-sel-edge: var(--vscode-focusBorder);
+    /* focusBorder alone is close to the selection fill in several themes, so selected cells use the
+       outline token VS Code defines for exactly this case (focused and selected) */
+    --vv-ring-selected: var(--vscode-list-focusAndSelectionOutline, var(--vscode-focusBorder));
+    --vv-ring-unselected: var(--vscode-list-focusOutline, var(--vscode-focusBorder));
+}
+
+/* Dragging selects cells, never text */
+.vv-grid-outer {
+    user-select: none;
+}
+
+/*
+ * The fill is layered over the editor background so it is opaque even when a theme gives it alpha
+ * (HC Light, many third-party themes): a selected cell then looks the same on striped and unstriped rows.
+ * !important keeps it above the striped-row background.
+ */
 .vv-cell-selected {
-    background: var(--vscode-list-activeSelectionBackground) !important;
-    color: var(--vscode-list-activeSelectionForeground);
+    background: linear-gradient(var(--vv-sel-fill), var(--vv-sel-fill)), var(--vscode-editor-background) !important;
+    color: var(--vv-sel-fg);
 }
 
-.vv-grid-focused .vv-cell-selected {
-    outline: 2px solid var(--vscode-focusBorder);
+/* Edges around each selected block, so colour is not the only signal. ::after is taken by the loading bar */
+.vv-cell-selected::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 0 solid var(--vv-sel-edge);
+}
+
+.vv-sel-top::before { border-top-width: 1px; }
+.vv-sel-bottom::before { border-bottom-width: 1px; }
+.vv-sel-left::before { border-left-width: 1px; }
+.vv-sel-right::before { border-right-width: 1px; }
+
+/*
+ * Active cell: a 2 px ring on all four sides, inset so a neighbour's fill can't paint over it, and
+ * still 2 px when unfocused so it never looks like a 1 px block edge.
+ */
+.vv-cell-active {
+    outline: 2px solid var(--vv-ring-unselected);
     outline-offset: -2px;
 }
 
+.vv-cell-active.vv-cell-selected {
+    outline-color: var(--vv-ring-selected);
+}
+
+/* Headers of selected rows and columns, with a stronger look for fully selected ones */
+.vv-col-header.vv-header-selected,
+.vv-row-header.vv-header-selected {
+    background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-sideBarSectionHeader-background));
+}
+
+.vv-col-header.vv-header-full,
+.vv-row-header.vv-header-full {
+    background: linear-gradient(var(--vv-header-full-bg), var(--vv-header-full-bg)), var(--vscode-sideBarSectionHeader-background);
+    color: var(--vv-header-full-fg);
+}
+
 .vv-header-active {
-    background: var(--vscode-list-inactiveSelectionBackground);
     font-weight: 600;
+}
+
+/*
+ * High-contrast themes (both HC Dark and HC Light carry .vscode-high-contrast). The list selection fill
+ * tokens are null in HC Dark and only a faint 10% tint in HC Light, so a fill can't show
+ * the selection. Instead every selected cell gets a dotted ring (as VS Code's own lists do in HC), block
+ * edges stay solid, and the active cell keeps a solid 2 px ring.
+ */
+body.vscode-high-contrast .vv-grid-outer {
+    --vv-sel-edge: var(--vscode-contrastBorder);
+    --vv-ring-selected: var(--vscode-contrastActiveBorder);
+    --vv-ring-unselected: var(--vscode-contrastActiveBorder);
+}
+
+body.vscode-high-contrast .vv-cell-selected {
+    background: transparent !important;
+    color: inherit;
+    outline: 1px dotted var(--vscode-contrastActiveBorder);
+    outline-offset: -2px;
+}
+
+body.vscode-high-contrast .vv-cell-active {
+    outline: 2px solid var(--vv-ring-unselected);
+    outline-offset: -2px;
+}
+
+body.vscode-high-contrast .vv-col-header.vv-header-selected,
+body.vscode-high-contrast .vv-row-header.vv-header-selected {
+    background: var(--vscode-sideBarSectionHeader-background);
+    outline: 1px dotted var(--vscode-contrastActiveBorder);
+    outline-offset: -2px;
+}
+
+body.vscode-high-contrast .vv-col-header.vv-header-full,
+body.vscode-high-contrast .vv-row-header.vv-header-full {
+    background: var(--vscode-sideBarSectionHeader-background);
+    color: inherit;
+    outline: 1px solid var(--vscode-contrastActiveBorder);
+    outline-offset: -2px;
+}
+
+/*
+ * Windows High Contrast at OS level replaces author colours. Cells and headers opt out and use system
+ * colours directly, so the selection keeps the same dotted / solid language in any contrast theme.
+ */
+@media (forced-colors: active) {
+    .vv-cell,
+    .vv-col-header,
+    .vv-row-header {
+        forced-color-adjust: none;
+        background: Canvas;
+        color: CanvasText;
+        border-color: GrayText;
+    }
+
+    .vv-cell-selected {
+        background: Canvas !important;
+        color: CanvasText;
+        outline: 1px dotted Highlight;
+        outline-offset: -2px;
+    }
+
+    .vv-cell-selected::before {
+        border-color: Highlight;
+    }
+
+    .vv-cell-active,
+    .vv-cell-active.vv-cell-selected {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+
+    .vv-col-header.vv-header-selected,
+    .vv-row-header.vv-header-selected {
+        background: Canvas;
+        outline: 1px dotted Highlight;
+        outline-offset: -2px;
+    }
+
+    .vv-col-header.vv-header-full,
+    .vv-row-header.vv-header-full {
+        background: Canvas;
+        color: CanvasText;
+        outline: 1px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+
+/* Stand-in for the active cell while it is scrolled out of the rendered window: read by screen
+   readers through aria-activedescendant, never seen or clicked */
+.vv-active-proxy-row {
+    position: absolute;
+    height: var(--vv-row-height);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vv-active-proxy {
+    height: var(--vv-row-height);
 }
 
 /* ── Status Bar ─────────────────────────────────────────────────── */
@@ -192,12 +394,36 @@
     min-height: 22px;
 }
 
+/*
+ * The selection text is also the select-by-index button. It is styled as the text it replaces and
+ * keeps cutting long text off at the end, so the selection size, which comes first, is never lost.
+ */
 .vv-status-text {
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: var(--vscode-editor-font-size, 13px);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.vv-status-text:hover {
+    text-decoration: underline;
+}
+
+.vv-status-text:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 1px;
+}
+
+.vv-status-text.vv-status-placeholder {
+    color: var(--vscode-descriptionForeground);
 }
 
 .vv-status-text.vv-error {

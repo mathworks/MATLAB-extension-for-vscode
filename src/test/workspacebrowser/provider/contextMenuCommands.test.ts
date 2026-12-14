@@ -5,8 +5,10 @@
 
 import { expect } from 'chai'
 import * as sinon from 'sinon'
+import * as vscode from 'vscode'
 import { init, handleMessage, resetState } from '../../../workspacebrowser/webview'
-import { WorkspaceColumn, WorkspaceVariable, WebviewToExt } from '../../../workspacebrowser/types'
+import { WorkspaceColumn, WorkspaceVariable, WebviewToExt, OPEN_SELECTION_COMMAND } from '../../../workspacebrowser/types'
+import { createProviderTestHarness } from './helpers'
 
 // ── Webview-side context menu focus tests ────────────────────────
 // When the user right-clicks a row and selects "Rename" or "Edit Value",
@@ -148,5 +150,59 @@ suite('Context menu — focusNameInput / focusValueInput webview handlers', () =
         // The vscode-context attribute should also reflect the new name
         const context = JSON.parse(tr.getAttribute('data-vscode-context') ?? '{}')
         expect(context.varName).to.equal('delta')
+    })
+})
+
+// ── Host-side context menu commands with a multi-row selection ──
+// The menu passes the row's context merged with <tbody>'s, so the commands see the selection.
+
+suite('Context menu — Delete with the selection in the menu context', () => {
+    function captureCommands (): Map<string, (context: unknown) => void> {
+        const commands = new Map<string, (context: unknown) => void>()
+        sinon.stub(vscode.commands, 'registerCommand').callsFake((id: string, handler: (context: unknown) => void) => {
+            commands.set(id, handler)
+            return { dispose () {} }
+        })
+        return commands
+    }
+
+    teardown(() => {
+        sinon.restore()
+    })
+
+    // With several rows selected, Delete goes back to the webview, which owns the selection
+    // (and knows about all-variables mode), instead of deleting only the right-clicked row
+    test('Delete with several rows selected asks the webview to delete its selection', () => {
+        const commands = captureCommands()
+        const { postMessage, mvm } = createProviderTestHarness({})
+        postMessage.resetHistory()
+
+        commands.get('matlab.wsb.deleteVariable')?.({ webviewSection: 'row', varName: 'b', wsbMultiSelect: true, selectedVarNames: ['a', 'b'] })
+
+        expect(postMessage.calledOnceWith({ type: 'deleteSelection' })).to.equal(true)
+        expect(mvm.feval.called).to.equal(false)
+    })
+
+    // One selected row keeps the existing direct path: confirm and clear that variable
+    test('Delete with one row selected confirms and clears that variable', async () => {
+        const commands = captureCommands()
+        const { mvm } = createProviderTestHarness({})
+        sinon.stub(vscode.window, 'showWarningMessage').resolves('Delete' as unknown as vscode.MessageItem)
+
+        commands.get('matlab.wsb.deleteVariable')?.({ webviewSection: 'row', varName: 'b' })
+        for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 0))
+
+        expect(mvm.feval.firstCall.args[2]).to.deep.include("clear('b');")
+    })
+
+    // The internal command that Open Variable forwards to reaches the webview
+    test('the open-selection command asks the webview to open its selection', () => {
+        const commands = captureCommands()
+        const { postMessage } = createProviderTestHarness({})
+        postMessage.resetHistory()
+
+        commands.get(OPEN_SELECTION_COMMAND)?.(undefined)
+
+        expect(postMessage.calledOnceWith({ type: 'openSelection' })).to.equal(true)
     })
 })

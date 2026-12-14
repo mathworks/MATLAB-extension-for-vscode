@@ -6,9 +6,9 @@
 import { expect } from 'chai'
 import * as sinon from 'sinon'
 import { ColumnLayout } from '../../variableviewer/grid/ColumnLayout'
-import { SelectionModel } from '../../variableviewer/grid/SelectionModel'
+import { GridSelectionModel } from '../../variableviewer/grid/GridSelectionModel'
 import { ViewStateManager } from '../../variableviewer/grid/ViewStateManager'
-import { VariableMetadata, GridViewState } from '../../variableviewer/types'
+import { VariableMetadata, GridViewState, GridSelectionState } from '../../variableviewer/types'
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -43,7 +43,15 @@ function createLayout (numCols: number): ColumnLayout {
     return layout
 }
 
-function createSavedState (matlabClass: string, selection: { row: number, col: number } | null): GridViewState {
+/** A saved selection of exactly one cell, which is also its anchor and active cell. */
+function singleCellState (row: number, col: number): GridSelectionState {
+    return {
+        rows: { all: false, intervals: [{ start: row, end: row }], anchor: row, lead: row },
+        cols: { all: false, intervals: [{ start: col, end: col }], anchor: col, lead: col }
+    }
+}
+
+function createSavedState (matlabClass: string, selection: GridSelectionState | null): GridViewState {
     return {
         matlabClass,
         viewport: { scroll: { scrollTop: 240, scrollLeft: 800 }, selection },
@@ -68,8 +76,9 @@ suite('ViewStateManager', () => {
     test('save persists scroll position, selection, column widths, and class', () => {
         // Setup
         const api = createMockApi()
-        const selection = new SelectionModel()
-        selection.select(5, 10)
+        const selection = new GridSelectionModel()
+        selection.setDimensions(100, 100)
+        selection.selectCell({ row: 5, col: 10 })
         const layout = createLayout(10)
         layout.setWidth(5, 150)
         const manager = new ViewStateManager(api, selection, layout, createScrollContainer(240, 800))
@@ -81,15 +90,15 @@ suite('ViewStateManager', () => {
         const saved: GridViewState = api.setState.firstCall.args[0]
         expect(saved.matlabClass).to.equal('double')
         expect(saved.viewport.scroll).to.deep.equal({ scrollTop: 240, scrollLeft: 800 })
-        expect(saved.viewport.selection).to.deep.equal({ row: 5, col: 10 })
+        expect(saved.viewport.selection).to.deep.equal(singleCellState(5, 10))
         expect(saved.columnWidths).to.deep.equal([{ index: 5, width: 150 }])
     })
 
-    // A user who only scrolled has no selection; that must round-trip as null rather than a default cell
-    test('save persists null selection when no cell selected', () => {
+    // An empty variable has no active cell; that must round-trip as null rather than a default cell
+    test('save persists null selection when there is no active cell', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(100, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(100, 0))
 
         // Exercise
         manager.save(createMetadata('double', 100, 100))
@@ -103,7 +112,7 @@ suite('ViewStateManager', () => {
     test('save persists an empty width list when no column was resized', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(0, 0))
 
         // Exercise
         manager.save(createMetadata('double', 100, 100))
@@ -117,9 +126,9 @@ suite('ViewStateManager', () => {
     test('restore returns viewport and column widths when valid', () => {
         // Setup
         const api = createMockApi()
-        const savedState = createSavedState('double', { row: 5, col: 10 })
+        const savedState = createSavedState('double', singleCellState(5, 10))
         api.getState.returns(savedState)
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(100), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(100), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('double', 100, 100))
@@ -133,7 +142,7 @@ suite('ViewStateManager', () => {
     test('restore returns null when no saved state', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('double', 100, 100))
@@ -146,8 +155,8 @@ suite('ViewStateManager', () => {
     test('restore discards everything when class changed', () => {
         // Setup
         const api = createMockApi()
-        api.getState.returns(createSavedState('double', { row: 5, col: 10 }))
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(100), createScrollContainer(0, 0))
+        api.getState.returns(createSavedState('double', singleCellState(5, 10)))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(100), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('int32', 100, 100))
@@ -157,34 +166,58 @@ suite('ViewStateManager', () => {
         expect(api.setState.calledOnceWithExactly(null)).to.equal(true)
     })
 
-    // Rows shrank past the selection: the viewport is meaningless, but resized columns still exist
-    test('restore drops viewport but keeps column widths when selection row out of bounds', () => {
+    // Rows shrank past the saved selection. The viewport is no longer discarded; the selection
+    // is clipped when GridSelectionModel.applyState applies it, so the scroll position comes back too
+    test('restore keeps the viewport when the saved selection row no longer fits', () => {
         // Setup
         const api = createMockApi()
-        api.getState.returns(createSavedState('double', { row: 500, col: 10 }))
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(50), createScrollContainer(0, 0))
+        const savedState = createSavedState('double', singleCellState(500, 10))
+        api.getState.returns(savedState)
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(50), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('double', 50, 50))
 
         // Verify
-        expect(result?.viewport).to.equal(null)
+        expect(result?.viewport).to.deep.equal(savedState.viewport)
         expect(result?.columnWidths).to.deep.equal([{ index: 5, width: 150 }])
     })
 
-    // Columns shrank past the selection: same split as the row case
-    test('restore drops viewport but keeps column widths when selection col out of bounds', () => {
+    // The same for columns
+    test('restore keeps the viewport when the saved selection column no longer fits', () => {
         // Setup
         const api = createMockApi()
-        api.getState.returns(createSavedState('double', { row: 10, col: 500 }))
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(50), createScrollContainer(0, 0))
+        const savedState = createSavedState('double', singleCellState(10, 500))
+        api.getState.returns(savedState)
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(50), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('double', 50, 50))
 
         // Verify
-        expect(result?.viewport).to.equal(null)
-        expect(result?.columnWidths).to.deep.equal([{ index: 5, width: 150 }])
+        expect(result?.viewport).to.deep.equal(savedState.viewport)
+    })
+
+    // The whole selection is saved, with gaps, "all" axes, anchor and active cell, not just one cell
+    test('save persists a multi-range selection with its anchor and active cell', () => {
+        // Setup
+        const api = createMockApi()
+        const selection = new GridSelectionModel()
+        selection.setDimensions(100, 100)
+        selection.selectCell({ row: 2, col: 3 })
+        selection.beginToggle({ kind: 'colHeader', col: 7, firstVisibleRow: 1 })
+        selection.endGesture()
+        const manager = new ViewStateManager(api, selection, createLayout(10), createScrollContainer(0, 0))
+
+        // Exercise
+        manager.save(createMetadata('double', 100, 100))
+
+        // Verify: rows {2} x columns {3, 7}; the column header press put the active cell at (1, 7)
+        const saved: GridViewState = api.setState.firstCall.args[0]
+        expect(saved.viewport.selection).to.deep.equal({
+            rows: { all: false, intervals: [{ start: 2, end: 2 }], anchor: 1, lead: 1 },
+            cols: { all: false, intervals: [{ start: 3, end: 3 }, { start: 7, end: 7 }], anchor: 7, lead: 7 }
+        })
     })
 
     // A user who scrolled but never selected still gets their scroll position back
@@ -193,7 +226,7 @@ suite('ViewStateManager', () => {
         const api = createMockApi()
         const savedState = createSavedState('double', null)
         api.getState.returns(savedState)
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(100), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(100), createScrollContainer(0, 0))
 
         // Exercise
         const result = manager.restore(createMetadata('double', 100, 100))
@@ -206,7 +239,7 @@ suite('ViewStateManager', () => {
     test('scheduleSave debounces rapid calls into one save', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(0, 0))
         const metadata = createMetadata('double', 100, 100)
 
         // Exercise
@@ -223,20 +256,21 @@ suite('ViewStateManager', () => {
     test('scheduleSave captures state at debounce fire time', () => {
         // Setup
         const api = createMockApi()
-        const selection = new SelectionModel()
-        selection.select(1, 1)
+        const selection = new GridSelectionModel()
+        selection.setDimensions(100, 100)
+        selection.selectCell({ row: 1, col: 1 })
         const layout = createLayout(10)
         const manager = new ViewStateManager(api, selection, layout, createScrollContainer(0, 0))
 
         // Exercise
         manager.scheduleSave(createMetadata('double', 100, 100))
-        selection.select(50, 30)
+        selection.selectCell({ row: 50, col: 30 })
         layout.setWidth(2, 200)
         clock.tick(300)
 
         // Verify
         const saved: GridViewState = api.setState.firstCall.args[0]
-        expect(saved.viewport.selection).to.deep.equal({ row: 50, col: 30 })
+        expect(saved.viewport.selection).to.deep.equal(singleCellState(50, 30))
         expect(saved.columnWidths).to.deep.equal([{ index: 2, width: 200 }])
     })
 
@@ -244,7 +278,7 @@ suite('ViewStateManager', () => {
     test('clear wipes persisted state', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(0, 0))
 
         // Exercise
         manager.clear()
@@ -257,7 +291,7 @@ suite('ViewStateManager', () => {
     test('dispose cancels pending debounced save', () => {
         // Setup
         const api = createMockApi()
-        const manager = new ViewStateManager(api, new SelectionModel(), createLayout(10), createScrollContainer(0, 0))
+        const manager = new ViewStateManager(api, new GridSelectionModel(), createLayout(10), createScrollContainer(0, 0))
 
         // Exercise
         manager.scheduleSave(createMetadata('double', 100, 100))

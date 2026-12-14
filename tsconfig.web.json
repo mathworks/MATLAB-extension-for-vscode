@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "target": "es2020",
+        "lib": ["ES2020", "WebWorker"],
+        "types": ["vscode", "mocha"]
+    },
+    "include": ["src/web/**/*.ts", "src/test/web/**/*.ts"],
+    "references": []
+}

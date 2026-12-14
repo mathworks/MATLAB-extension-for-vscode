@@ -16,10 +16,10 @@ const WORKSPACE_STATE_EXCLUDED_KEY = 'matlab.testing.excludedFiles'
 const AUTO_DISCOVER_SETTING = 'MATLAB.discoverTestsAutomatically'
 
 const STATUS_ITEM_ID = 'matlab-status-placeholder'
-const PLACEHOLDER_CONNECT = 'Connect to MATLAB to discover tests'
-const PLACEHOLDER_REFRESH = 'Select the refresh button to discover tests'
-const PLACEHOLDER_DISCOVERING = 'Discovering tests...'
-const PLACEHOLDER_WAITING = 'Tests will be discovered when MATLAB is available...'
+const PLACEHOLDER_CONNECT = vscode.l10n.t('Connect to MATLAB to discover tests')
+const PLACEHOLDER_REFRESH = vscode.l10n.t('Select the refresh button to discover tests')
+const PLACEHOLDER_DISCOVERING = vscode.l10n.t('Discovering tests...')
+const PLACEHOLDER_WAITING = vscode.l10n.t('Tests will be discovered when MATLAB is available...')
 
 export default class MatlabTestDiscovery extends BaseService {
     private readonly testFolders: Set<string> = new Set()
@@ -271,7 +271,10 @@ export default class MatlabTestDiscovery extends BaseService {
             canSelectFiles: false,
             canSelectFolders: true,
             canSelectMany: true,
-            title: 'Select test folder(s)'
+            title: vscode.l10n.t({
+                message: 'Select Test Folders',
+                comment: 'Open dialog title. The user can select one or more folders containing MATLAB tests.'
+            })
         })
         if (selected == null || selected.length === 0) return
 
@@ -299,8 +302,16 @@ export default class MatlabTestDiscovery extends BaseService {
             canSelectFiles: true,
             canSelectFolders: false,
             canSelectMany: true,
-            filters: { 'MATLAB Files': ['m'] },
-            title: 'Select test file(s)'
+            filters: {
+                [vscode.l10n.t({
+                    message: 'MATLAB Files',
+                    comment: 'File type filter label for .m files in an open file dialog.'
+                })]: ['m']
+            },
+            title: vscode.l10n.t({
+                message: 'Select Test Files',
+                comment: 'Open dialog title. The user can select one or more MATLAB test files.'
+            })
         })
         if (selected == null || selected.length === 0) return
 
@@ -342,9 +353,9 @@ export default class MatlabTestDiscovery extends BaseService {
     async clearAllTestSources (): Promise<void> {
         if (!this.hasTestSources()) return
 
-        const confirmAction = 'Clear All Tests'
+        const confirmAction = vscode.l10n.t('Clear All Tests')
         const confirm = await vscode.window.showWarningMessage(
-            'Remove all test folders and files from the Test Explorer?',
+            vscode.l10n.t('Remove all test folders and files from the Test Explorer?'),
             { modal: true },
             confirmAction
         )
@@ -381,7 +392,10 @@ export default class MatlabTestDiscovery extends BaseService {
                 const error = (response as { error: Record<string, unknown> }).error
                 const errMsg = typeof error?.msg === 'string' ? error.msg : ''
                 if (errMsg !== '') {
-                    void vscode.window.showWarningMessage(`Test discovery error: ${errMsg}`)
+                    void vscode.window.showWarningMessage(vscode.l10n.t(
+                        'Test discovery error: {errorMessage}',
+                        { errorMessage: errMsg }
+                    ))
                 }
                 return
             }
@@ -389,22 +403,28 @@ export default class MatlabTestDiscovery extends BaseService {
             const discoveryResult = (response as { result: TestDiscoveryRawResult[] }).result?.[0]
 
             if (discoveryResult == null) {
-                void vscode.window.showWarningMessage('Test discovery: unexpected empty response from MATLAB')
+                void vscode.window.showWarningMessage(vscode.l10n.t('Test discovery: unexpected empty response from MATLAB'))
                 return
             }
 
             if (discoveryResult.error != null && discoveryResult.error !== '') {
-                void vscode.window.showWarningMessage(`Test discovery: ${discoveryResult.error}`)
+                void vscode.window.showWarningMessage(vscode.l10n.t(
+                    'Test discovery: {errorMessage}',
+                    { errorMessage: discoveryResult.error }
+                ))
                 return
             }
 
             if (discoveryResult.warning != null && discoveryResult.warning !== '') {
-                void vscode.window.showWarningMessage(`Test discovery: ${discoveryResult.warning}`)
+                void vscode.window.showWarningMessage(vscode.l10n.t(
+                    'Test discovery: {warningMessage}',
+                    { warningMessage: discoveryResult.warning }
+                ))
             }
 
             const tests = this.parseRawResult(discoveryResult)
             if (tests.length === 0) {
-                void vscode.window.showInformationMessage('No MATLAB tests found in the selected location.')
+                void vscode.window.showInformationMessage(vscode.l10n.t('No MATLAB tests found in the selected location.'))
                 return
             }
 

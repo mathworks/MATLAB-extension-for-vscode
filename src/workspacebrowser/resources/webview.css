@@ -190,12 +190,18 @@ th.wsb-sorted .wsb-sort-icon {
 
 /* ── Status Bar ────────────────────────────────────────────────── */
 
-/* Fixed-height bar showing truncation info; truncates its own text if the panel is narrow */
+/* Bar showing truncation info, and the all-variables selection on a second line when there is one */
 .wsb-status-bar {
     flex-shrink: 0;
     padding: 4px 8px;
     font-size: 11px;
     color: var(--vscode-descriptionForeground);
+    /* Edit > Select All from the menu bar bypasses the key handler; the status text must not be highlighted by it */
+    user-select: none;
+}
+
+/* Each line truncates on its own, so a narrow panel never hides one line's link behind the other's text */
+.wsb-status-line {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

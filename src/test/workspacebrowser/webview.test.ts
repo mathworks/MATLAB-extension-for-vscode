@@ -37,6 +37,8 @@ const testRows: WorkspaceVariable[] = [
 
 // Creates the DOM skeleton that the provider HTML would produce
 function setupDOM (): void {
+    document.body.dataset.iconsBaseUri = 'test://icons'
+
     document.body.innerHTML = `
         <div class="wsb-container">
             <div class="wsb-table-wrap">
@@ -45,6 +47,7 @@ function setupDOM (): void {
                     <tbody></tbody>
                 </table>
             </div>
+            <div class="wsb-status-bar" style="display:none"></div>
         </div>
     `
 }
@@ -233,10 +236,10 @@ suite('webview', () => {
             expect(tr2.classList.contains('wsb-selected')).to.be.true
         })
 
-        test('updates selectedVarName in module state', () => {
+        test('records the selected name in module state', () => {
             const tr = document.querySelector('tr[data-var="gamma"]') as HTMLTableRowElement
             tr.click()
-            expect(getState().selectedVarName).to.equal('gamma')
+            expect(getState().selectedNames).to.deep.equal(['gamma'])
         })
     })
 
@@ -542,6 +545,41 @@ suite('webview', () => {
         })
     })
 
+    // ── Truncation status ────────────────────────────────────────
+    suite('truncation status', () => {
+        setup(() => {
+            init(mockApi)
+            postedMessages = []
+        })
+
+        test('renders truncation status text and change-limit link', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 500, totalCount: 600 })
+
+            const statusBar = document.querySelector('.wsb-status-bar') as HTMLElement
+            const link = statusBar.querySelector('.wsb-status-link') as HTMLAnchorElement
+
+            expect(statusBar.style.display).to.equal('block')
+            expect(statusBar.textContent).to.equal('Showing 500 of 600 variables. Change limit')
+            expect(link.textContent).to.equal('Change limit')
+        })
+
+        test('clicking change-limit link posts openMaxVariablesSetting', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 500, totalCount: 600 })
+
+            const link = document.querySelector('.wsb-status-link') as HTMLAnchorElement
+            link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+
+            expect(postedMessages).to.deep.include({ type: 'openMaxVariablesSetting' })
+        })
+
+        test('hides truncation status when all variables are displayed', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 600, totalCount: 600 })
+
+            const statusBar = document.querySelector('.wsb-status-bar') as HTMLElement
+            expect(statusBar.style.display).to.equal('none')
+        })
+    })
+
     // ── Context menu sort ────────────────────────────────────────
     // VS Code native context menus dispatch sort commands via the extension host,
     // which posts sortFromContextMenu to the webview. This is a separate code
@@ -588,28 +626,28 @@ suite('webview', () => {
             clock.restore()
         })
 
-        test('pressing Delete with a selected row posts deleteVariable message', () => {
+        test('pressing Delete with a selected row posts deleteVariables message', () => {
             const tr = document.querySelector('tr[data-var="alpha"]') as HTMLTableRowElement
             tr.click()
             postedMessages = []
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.not.be.undefined
-            if (deleteMsg != null && deleteMsg.type === 'deleteVariable') {
-                expect(deleteMsg.variable).to.equal('alpha')
+            if (deleteMsg != null && deleteMsg.type === 'deleteVariables') {
+                expect(deleteMsg.variables).to.deep.equal(['alpha'])
             }
         })
 
         test('pressing Delete with no selected row does nothing', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.be.undefined
         })
 
-        test('pressing Delete while editing a name input does not post deleteVariable', () => {
+        test('pressing Delete while editing a name input does not post deleteVariables', () => {
             const tr = document.querySelector('tr[data-var="alpha"]') as HTMLTableRowElement
             tr.click()
 
@@ -622,11 +660,11 @@ suite('webview', () => {
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.be.undefined
         })
 
-        test('pressing Delete while editing a value input does not post deleteVariable', () => {
+        test('pressing Delete while editing a value input does not post deleteVariables', () => {
             const tr = document.querySelector('tr[data-var="alpha"]') as HTMLTableRowElement
             tr.click()
 
@@ -639,11 +677,11 @@ suite('webview', () => {
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.be.undefined
         })
 
-        test('pressing Delete with a readonly input focused posts deleteVariable', () => {
+        test('pressing Delete with a readonly input focused posts deleteVariables', () => {
             const tr = document.querySelector('tr[data-var="beta"]') as HTMLTableRowElement
             tr.click()
 
@@ -654,10 +692,10 @@ suite('webview', () => {
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.not.be.undefined
-            if (deleteMsg != null && deleteMsg.type === 'deleteVariable') {
-                expect(deleteMsg.variable).to.equal('beta')
+            if (deleteMsg != null && deleteMsg.type === 'deleteVariables') {
+                expect(deleteMsg.variables).to.deep.equal(['beta'])
             }
         })
 
@@ -668,7 +706,7 @@ suite('webview', () => {
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.be.undefined
         })
 
@@ -679,7 +717,7 @@ suite('webview', () => {
 
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
 
-            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariable')
+            const deleteMsg = postedMessages.find(m => m.type === 'deleteVariables')
             expect(deleteMsg).to.be.undefined
         })
     })
@@ -700,14 +738,14 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('alpha')
+            expect(state.selectedNames).to.deep.equal(['alpha'])
         })
 
         test('ArrowUp with no focus selects the first row', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('alpha')
+            expect(state.selectedNames).to.deep.equal(['alpha'])
         })
 
         test('ArrowDown moves focus to same column in next row', () => {
@@ -717,7 +755,7 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('beta')
+            expect(state.selectedNames).to.deep.equal(['beta'])
             const focused = document.activeElement as HTMLElement
             expect(focused.closest('tr')?.getAttribute('data-var')).to.equal('beta')
         })
@@ -729,7 +767,7 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('alpha')
+            expect(state.selectedNames).to.deep.equal(['alpha'])
             const focused = document.activeElement as HTMLInputElement
             expect(focused.closest('tr')?.getAttribute('data-var')).to.equal('alpha')
         })
@@ -741,7 +779,7 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('gamma')
+            expect(state.selectedNames).to.deep.equal(['gamma'])
         })
 
         test('ArrowUp on the first row is a no-op', () => {
@@ -751,7 +789,7 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('alpha')
+            expect(state.selectedNames).to.deep.equal(['alpha'])
         })
 
         test('ArrowRight moves focus to next column in same row', () => {
@@ -804,7 +842,7 @@ suite('webview', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
 
             const state = getState()
-            expect(state.selectedVarName).to.equal('alpha')
+            expect(state.selectedNames).to.deep.equal(['alpha'])
             expect(document.activeElement).to.equal(valueInput)
             clock.restore()
         })
@@ -928,6 +966,546 @@ suite('webview', () => {
             // Guard blocks; input remains in edit mode
             expect(nameInput.readOnly).to.be.false
             clock.restore()
+        })
+    })
+
+    // ── Multi-row selection ──
+    // Rows are selected by name; focus and selection are separate. These tests drive the real
+    // module through keys, clicks and host messages, and check the DOM, the menu context on
+    // <tbody> and the messages posted to the host.
+
+    suite('multi-row selection', () => {
+        let writeText: sinon.SinonStub
+
+        function row (name: string): HTMLTableRowElement {
+            return document.querySelector(`tr[data-var="${name}"]`) as HTMLTableRowElement
+        }
+
+        function press (key: string, modifiers: KeyboardEventInit): void {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers }))
+        }
+
+        function clickRow (name: string, modifiers: MouseEventInit): void {
+            row(name).dispatchEvent(new MouseEvent('click', { bubbles: true, ...modifiers }))
+        }
+
+        function menuContext (): Record<string, unknown> {
+            const tbody = document.querySelector('.wsb-table tbody') as HTMLElement
+            return JSON.parse(tbody.getAttribute('data-vscode-context') ?? '{}')
+        }
+
+        function statusLinks (): HTMLAnchorElement[] {
+            return Array.from(document.querySelectorAll<HTMLAnchorElement>('.wsb-status-bar .wsb-status-link'))
+        }
+
+        setup(() => {
+            const container = document.querySelector('.wsb-container') as HTMLElement
+            const statusBar = document.createElement('div')
+            statusBar.className = 'wsb-status-bar'
+            statusBar.style.display = 'none'
+            container.appendChild(statusBar)
+            writeText = sinon.stub().resolves()
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+            init(mockApi)
+            populateTable()
+            postedMessages = []
+        })
+
+        teardown(() => {
+            Reflect.deleteProperty(navigator, 'clipboard')
+        })
+
+        // Shift+Down extends from the anchor, and every selected row reports aria-selected
+        test('Shift+ArrowDown extends the selection from the anchor', () => {
+            clickRow('alpha', {})
+            press('ArrowDown', { shiftKey: true })
+            press('ArrowDown', { shiftKey: true })
+
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+            expect(row('alpha').getAttribute('aria-selected')).to.equal('true')
+            expect(row('gamma').classList.contains('wsb-selected')).to.equal(true)
+        })
+
+        // Ctrl+Down moves the caret without changing the selection
+        test('Ctrl+ArrowDown moves focus without changing the selection', () => {
+            clickRow('alpha', {})
+            press('ArrowDown', { ctrlKey: true })
+
+            expect(getState().selectedNames).to.deep.equal(['alpha'])
+            expect(getState().activeVarName).to.equal('beta')
+            expect(document.activeElement?.closest('tr')).to.equal(row('beta'))
+        })
+
+        // Ctrl+Space toggles the focused row, so the keyboard can build a non-contiguous selection
+        test('Ctrl+Space toggles the focused row', () => {
+            clickRow('alpha', {})
+            press('ArrowDown', { ctrlKey: true })
+            press('ArrowDown', { ctrlKey: true })
+            press(' ', { ctrlKey: true })
+
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'gamma'])
+        })
+
+        // Ctrl+click toggles one row; Shift+click selects the range from the anchor
+        test('Ctrl+click toggles and Shift+click selects a range', () => {
+            clickRow('gamma', {})
+            clickRow('alpha', { ctrlKey: true })
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'gamma'])
+
+            clickRow('beta', { shiftKey: true })
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta'])
+        })
+
+        // A Ctrl+click that deselects the last selected row moves focus to it. The focus handler
+        // selects a row only when focus enters from outside the rows, so it must not re-select it here
+        test('Ctrl+click can deselect the last selected row', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            clickRow('beta', { ctrlKey: true })
+            clickRow('alpha', { ctrlKey: true })
+
+            expect(getState().selectedNames).to.deep.equal([])
+        })
+
+        // Focus coming from outside the rows (here a column header) must not re-select a row that a
+        // Ctrl+click just deselected; the click's own decision stands
+        test('Ctrl+click can deselect the last selected row when focus was on a column header', () => {
+            clickRow('alpha', {})
+            const header = document.querySelector<HTMLElement>('.wsb-table thead th')
+            header?.focus()
+            clickRow('alpha', { ctrlKey: true })
+
+            expect(document.activeElement?.closest('tr')).to.equal(row('alpha'))
+            expect(getState().selectedNames).to.deep.equal([])
+        })
+
+        // Names only, tab-separated, in display order rather than click order
+        test('Ctrl+C copies the selected names tab-separated in display order', () => {
+            clickRow('gamma', {})
+            clickRow('alpha', { ctrlKey: true })
+            press('c', { ctrlKey: true })
+
+            expect(writeText.calledOnceWith('alpha\tgamma')).to.equal(true)
+        })
+
+        // Ctrl+A selects every shown row; then with one row selected, its name is copied with no separator
+        test('Ctrl+A selects every shown row and a single selection copies just the name', () => {
+            press('a', { ctrlKey: true })
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+
+            clickRow('beta', {})
+            press('c', { ctrlKey: true })
+            expect(writeText.calledOnceWith('beta')).to.equal(true)
+        })
+
+        // One message carries every selected name, so the host can confirm once and clear once
+        test('Delete posts every selected name in display order', () => {
+            clickRow('gamma', {})
+            clickRow('alpha', { ctrlKey: true })
+            press('Delete', {})
+
+            const msg = postedMessages.find(m => m.type === 'deleteVariables')
+            expect(msg).to.deep.equal({ type: 'deleteVariables', variables: ['alpha', 'gamma'] })
+        })
+
+        // Opens go top to bottom, in display order rather than click order
+        test('Ctrl+D posts every selected name in display order', () => {
+            clickRow('gamma', {})
+            clickRow('beta', { ctrlKey: true })
+            press('d', { ctrlKey: true })
+
+            const msg = postedMessages.find(m => m.type === 'openVariables')
+            expect(msg).to.deep.equal({ type: 'openVariables', variables: ['beta', 'gamma'] })
+        })
+
+        // F2 and Enter do nothing with several selected, because rename and edit need one variable
+        test('F2 and Enter do not start editing while several rows are selected', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            press('F2', {})
+            press('Enter', {})
+
+            const inputs = document.querySelectorAll<HTMLInputElement>('.wsb-name-input, .wsb-value-input')
+            for (const input of Array.from(inputs)) {
+                expect(input.readOnly).to.equal(true)
+            }
+        })
+
+        // Fallback: the context menu's Edit Value is ignored too, in case VS Code didn't grey the item out
+        test('focusValueInput is ignored while several rows are selected', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            handleMessage({ type: 'focusValueInput', variable: 'alpha' })
+
+            const input = row('alpha').querySelector('.wsb-value-input') as HTMLInputElement
+            expect(input.readOnly).to.equal(true)
+        })
+
+        // The menu's enablement and Delete read the selection from <tbody>'s context;
+        // one row leaves it empty so the single-variable menu is unchanged
+        test('the menu context carries the selection only when several rows are selected', () => {
+            clickRow('alpha', {})
+            expect(menuContext()).to.deep.equal({})
+
+            clickRow('gamma', { ctrlKey: true })
+            expect(menuContext()).to.deep.equal({ wsbMultiSelect: true, selectedVarNames: ['alpha', 'gamma'] })
+        })
+
+        // A re-sort from the host keeps the same variables selected
+        test('a re-sorted refresh keeps the selected names', () => {
+            clickRow('alpha', {})
+            clickRow('gamma', { ctrlKey: true })
+            handleMessage({ type: 'setData', rows: [testRows[2], testRows[1], testRows[0]] })
+
+            expect(getState().selectedNames).to.deep.equal(['gamma', 'alpha'])
+            expect(row('beta').getAttribute('aria-selected')).to.equal('false')
+        })
+
+        // After a multi-delete the row now at the first deleted position is focused and selected
+        test('after a delete, focus and selection move to the row in the first deleted position', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            press('Delete', {})
+            handleMessage({ type: 'setData', rows: [testRows[2]] })
+
+            expect(getState().selectedNames).to.deep.equal(['gamma'])
+            expect(document.activeElement?.closest('tr')).to.equal(row('gamma'))
+        })
+
+        // A delete the user cancelled must be forgotten. Otherwise, when one of those variables is
+        // cleared some other way later, the browser treats it as this delete finishing and moves the
+        // selection to the row where the variable was
+        test('a cancelled delete does not move the selection when a variable is cleared later', () => {
+            clickRow('alpha', {})
+            clickRow('gamma', { ctrlKey: true })
+            press('Delete', {})
+            handleMessage({ type: 'deleteCancelled' })
+            handleMessage({ type: 'setData', rows: [testRows[1], testRows[2]] })
+
+            expect(getState().selectedNames).to.deep.equal(['gamma'])
+        })
+
+        // A delete that failed in MATLAB is forgotten the same way
+        test('a failed delete does not move the selection when a variable is cleared later', () => {
+            clickRow('alpha', {})
+            clickRow('gamma', { ctrlKey: true })
+            press('Delete', {})
+            handleMessage({ type: 'operationError', operation: 'delete', variable: 'alpha', message: 'MATLAB is not ready' })
+            handleMessage({ type: 'setData', rows: [testRows[1], testRows[2]] })
+
+            expect(getState().selectedNames).to.deep.equal(['gamma'])
+        })
+
+        // Right-click outside the selection selects that row first; inside, it keeps the selection
+        test('right-click selects an unselected row but keeps an existing selection', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            row('beta').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta'])
+
+            row('gamma').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+            expect(getState().selectedNames).to.deep.equal(['gamma'])
+        })
+
+        // The host can ask the webview to act on the selection (context menu with several rows)
+        test('deleteSelection and openSelection from the host act on the selection', () => {
+            clickRow('alpha', {})
+            clickRow('beta', { ctrlKey: true })
+            handleMessage({ type: 'deleteSelection' })
+            handleMessage({ type: 'openSelection' })
+
+            expect(postedMessages.filter(m => m.type === 'deleteVariables' || m.type === 'openVariables')).to.deep.equal([
+                { type: 'deleteVariables', variables: ['alpha', 'beta'] },
+                { type: 'openVariables', variables: ['alpha', 'beta'] }
+            ])
+        })
+
+        // With variables hidden by the display limit, selecting every shown row offers "Select all N variables"
+        test('the status bar offers Select all only when every shown row is selected and some are hidden', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 3, totalCount: 1500 })
+            expect(statusLinks().map(l => l.textContent)).to.deep.equal(['Change limit'])
+
+            press('a', { ctrlKey: true })
+            expect(statusLinks().map(l => l.textContent)).to.deep.equal(['Change limit', 'Select all 1,500 variables'])
+
+            statusLinks()[1].click()
+            expect(getState().selectionMode).to.equal('allVariables')
+            // The mode is shown as text only; there is no link to leave it
+            expect(statusLinks().map(l => l.textContent)).to.deep.equal(['Change limit'])
+            expect(document.querySelector('.wsb-status-bar')?.textContent).to.include('All 1,500 variables selected.')
+            expect(menuContext()).to.deep.include({ wsbMultiSelect: true, wsbAllVariables: true })
+        })
+
+        // With every variable selected, delete, copy and open go to the host, which knows the hidden names
+        test('in all-variables mode delete, copy and open go to the host as all-variables actions', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 3, totalCount: 1500 })
+            press('a', { ctrlKey: true })
+            statusLinks()[1].click()
+            clickRow('alpha', { ctrlKey: true })
+            // Any selection change leaves all-variables mode; enter it again for the actions
+            press('a', { ctrlKey: true })
+            statusLinks()[1].click()
+            postedMessages = []
+
+            press('Delete', {})
+            press('c', { ctrlKey: true })
+            press('d', { ctrlKey: true })
+
+            expect(postedMessages.map(m => m.type)).to.deep.equal(['deleteAllVariables', 'copyAllVariableNames', 'openAllVariables'])
+            expect(writeText.called).to.equal(false)
+        })
+
+        // With no status bar link to leave all-variables mode, a plain row click is the mouse way out:
+        // it must leave the mode and select only that row, and the status bar must stop saying all are selected
+        test('a plain row click leaves all-variables mode and selects only that row', () => {
+            handleMessage({ type: 'setTruncationInfo', displayedCount: 3, totalCount: 1500 })
+            press('a', { ctrlKey: true })
+            statusLinks()[1].click()
+
+            clickRow('beta', {})
+
+            expect(getState().selectionMode).to.equal('shown')
+            expect(getState().selectedNames).to.deep.equal(['beta'])
+            expect(document.querySelector('.wsb-status-bar')?.textContent).to.not.include('variables selected')
+        })
+
+        // VS Code forwards every keydown that reaches the webview's window to the workbench, default
+        // prevented or not. A handled Ctrl+A that got there also ran VS Code's Select All, which highlighted
+        // the status bar text. Keys the browser doesn't handle, such as F6, must still get there
+        test('a handled key stops before the window, and an unhandled key still reaches it', () => {
+            const reachedWindow: string[] = []
+            const onWindowKeydown = (e: KeyboardEvent): void => { reachedWindow.push(e.key) }
+            window.addEventListener('keydown', onWindowKeydown)
+            try {
+                clickRow('alpha', {})
+                press('a', { ctrlKey: true })
+                press('F6', {})
+            } finally {
+                window.removeEventListener('keydown', onWindowKeydown)
+            }
+
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+            expect(reachedWindow).to.deep.equal(['F6'])
+        })
+    })
+
+    // ── Drag selection ──
+    // Pressing on a row and dragging selects the rows in between, as in the Variable Viewer. jsdom has no
+    // layout, so rows are given fixed client positions (alpha 100–120, beta 120–140, gamma 140–160) inside
+    // a 300px-high scroll area; the rows sit away from the auto-scroll edge zones so no scrolling starts.
+
+    suite('drag selection', () => {
+        const ROW_TOP: number = 100
+        const ROW_HEIGHT: number = 20
+        let wrap: HTMLElement
+
+        function row (name: string): HTMLTableRowElement {
+            return document.querySelector(`tr[data-var="${name}"]`) as HTMLTableRowElement
+        }
+
+        function nameInput (name: string): HTMLInputElement {
+            return row(name).querySelector('.wsb-name-input') as HTMLInputElement
+        }
+
+        // Vertical centre of a row, in client coordinates
+        function rowY (name: string): number {
+            const index = Array.from(row(name).parentElement?.children ?? []).indexOf(row(name))
+            return ROW_TOP + index * ROW_HEIGHT + ROW_HEIGHT / 2
+        }
+
+        function pointer (type: string, target: Element, init: PointerEventInit): void {
+            target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientX: 50, ...init }))
+        }
+
+        function pressOn (name: string, init: PointerEventInit): void {
+            pointer('pointerdown', nameInput(name), { button: 0, buttons: 1, clientY: rowY(name), ...init })
+        }
+
+        function moveTo (clientY: number): void {
+            pointer('pointermove', wrap, { buttons: 1, clientY })
+        }
+
+        function release (clientY: number): void {
+            pointer('pointerup', wrap, { button: 0, buttons: 0, clientY })
+        }
+
+        setup(() => {
+            init(mockApi)
+            populateTable()
+            postedMessages = []
+            wrap = document.querySelector('.wsb-table-wrap') as HTMLElement
+            Object.defineProperty(wrap, 'clientHeight', { value: 300, configurable: true })
+            sinon.stub(wrap, 'getBoundingClientRect').returns({ top: 0, bottom: 300, left: 0, right: 400, width: 400, height: 300, x: 0, y: 0, toJSON: () => ({}) })
+            // Every row element, including ones rebuilt by a data refresh, reports its position from its index
+            sinon.stub(window.HTMLTableRowElement.prototype, 'getBoundingClientRect').callsFake(function (this: HTMLTableRowElement): DOMRect {
+                const index = Array.from(this.parentElement?.children ?? []).indexOf(this)
+                const top = ROW_TOP + index * ROW_HEIGHT
+                return { top, bottom: top + ROW_HEIGHT, left: 0, right: 400, width: 400, height: ROW_HEIGHT, x: 0, y: top, toJSON: () => ({}) }
+            })
+        })
+
+        // The core gesture: the range follows the pointer down and back up, and the result holds after release
+        test('dragging from one row to another selects the rows in between', () => {
+            pressOn('alpha', {})
+            moveTo(rowY('gamma'))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+            moveTo(rowY('beta'))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta'])
+            release(rowY('beta'))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta'])
+            expect(row('beta').getAttribute('aria-selected')).to.equal('true')
+        })
+
+        // Capture before the threshold would send a plain click to the scroll area instead of the input,
+        // breaking click-to-edit and double-click-to-open; so a small jitter must not capture
+        test('a move within the drag threshold neither captures the pointer nor changes the selection', () => {
+            pressOn('alpha', {})
+            moveTo(rowY('alpha') + 2)
+            expect(wrap.hasPointerCapture(1)).to.equal(false)
+            expect(getState().selectedNames).to.deep.equal([])
+            moveTo(rowY('beta'))
+            expect(wrap.hasPointerCapture(1)).to.equal(true)
+            release(rowY('beta'))
+            expect(wrap.hasPointerCapture(1)).to.equal(false)
+        })
+
+        // A drag within one row ends with a click on it; that click must not collapse the range,
+        // and the next real click must be handled again
+        test('the click that ends a drag keeps the range, and the next click is handled', () => {
+            pressOn('alpha', {})
+            moveTo(rowY('gamma'))
+            release(rowY('gamma'))
+            nameInput('gamma').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+
+            pressOn('beta', {})
+            release(rowY('beta'))
+            nameInput('beta').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            expect(getState().selectedNames).to.deep.equal(['beta'])
+        })
+
+        // Ctrl+drag adds to the selection, and shrinking the range keeps the rows selected before
+        test('Ctrl+drag adds a range to the existing selection', () => {
+            row('gamma').click()
+            pressOn('alpha', { ctrlKey: true })
+            moveTo(rowY('beta'))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+            moveTo(rowY('alpha') - 6)
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'gamma'])
+            release(rowY('alpha'))
+        })
+
+        // MATLAB can push new data mid-drag and rebuild the rows; the drag must keep going on the new rows
+        test('a data refresh during a drag keeps the drag going', () => {
+            pressOn('alpha', {})
+            moveTo(rowY('beta'))
+            handleMessage({ type: 'setColumns', columns: testColumns })
+            handleMessage({ type: 'setData', rows: testRows })
+            moveTo(rowY('gamma'))
+            expect(getState().selectedNames).to.deep.equal(['alpha', 'beta', 'gamma'])
+            release(rowY('gamma'))
+        })
+
+        // Right-click opens the context menu; it must never turn into a selection drag
+        test('a right-button press never starts a drag', () => {
+            pointer('pointerdown', nameInput('alpha'), { button: 2, buttons: 2, clientY: rowY('alpha') })
+            pointer('pointermove', wrap, { buttons: 2, clientY: rowY('gamma') })
+            expect(wrap.hasPointerCapture(1)).to.equal(false)
+            expect(getState().selectedNames).to.deep.equal([])
+        })
+
+        // A drag sends no click, so the rename in progress must be committed when the drag starts,
+        // as a click on another row would
+        test('starting a drag commits a name edit in progress', () => {
+            const clock = sinon.useFakeTimers()
+            try {
+                const input = nameInput('alpha')
+                enterEditViaClicks(input, clock)
+                input.value = 'delta'
+                pressOn('beta', {})
+                moveTo(rowY('gamma'))
+                release(rowY('gamma'))
+            } finally {
+                clock.restore()
+            }
+            const renameMsg = postedMessages.find(m => m.type === 'renameVariable')
+            expect(renameMsg).to.not.be.undefined
+        })
+
+        // A plain click focuses the cell, never the read-only input: Chromium restores an input's last text
+        // selection when code focuses it, which showed a highlight on click. The cell losing focus is then
+        // what clears the edit timestamp; a stale one would make a later single click start editing
+        test('a plain click focuses the cell, and focusing another cell clears its edit timestamp', () => {
+            const clock = sinon.useFakeTimers()
+            try {
+                clock.tick(1)
+                nameInput('alpha').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+                expect(document.activeElement).to.equal(nameInput('alpha').closest('td'))
+                nameInput('beta').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+                expect(nameInput('alpha').dataset.editReady).to.equal(undefined)
+                clock.tick(350)
+                nameInput('alpha').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+                expect(nameInput('alpha').readOnly).to.equal(true)
+            } finally {
+                clock.restore()
+            }
+        })
+
+        // Click-to-edit must survive the new press handling: a press, release and click, twice, slowly
+        test('two slow clicks with full press sequences still enter edit mode on a single row', () => {
+            const clock = sinon.useFakeTimers()
+            try {
+                clock.tick(1)
+                const input = nameInput('alpha')
+                for (let i = 0; i < 2; i++) {
+                    pressOn('alpha', {})
+                    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+                    release(rowY('alpha'))
+                    input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+                    clock.tick(350)
+                }
+                expect(getState().selectedNames).to.deep.equal(['alpha'])
+                expect(input.readOnly).to.equal(false)
+            } finally {
+                clock.restore()
+            }
+        })
+
+        // Double-click-to-open must survive the new press handling
+        test('a double-click with full press sequences opens the Variable Viewer', () => {
+            const input = nameInput('beta')
+            for (let detail = 1; detail <= 2; detail++) {
+                pressOn('beta', {})
+                input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail }))
+                release(rowY('beta'))
+                input.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+            }
+            input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+            expect(getState().selectedNames).to.deep.equal(['beta'])
+            const openMsg = postedMessages.find(m => m.type === 'openVariable')
+            expect(openMsg).to.not.be.undefined
+        })
+
+        // The reported bug: a cell edited earlier and left by clicking elsewhere keeps its select-all
+        // selection, and focusing that input on the double-click's first click showed it highlighted
+        // just before the Variable Viewer opened. The input must stay unfocused through the double-click
+        test('a double-click on a previously edited cell never focuses its read-only input', () => {
+            const clock = sinon.useFakeTimers()
+            try {
+                const input = nameInput('alpha')
+                enterEditViaClicks(input, clock)
+                nameInput('beta').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+                clock.tick(350)
+                for (let detail = 1; detail <= 2; detail++) {
+                    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail }))
+                    input.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+                }
+                input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+                expect(document.activeElement).to.equal(input.closest('td'))
+                expect(input.readOnly).to.equal(true)
+            } finally {
+                clock.restore()
+            }
         })
     })
 })

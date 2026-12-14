@@ -22,6 +22,9 @@ export interface ChunkRequest {
 export class ChunkCache {
     private readonly chunks = new Map<string, string[][]>()
     private readonly pending = new Map<string, number>()
+    // Chunks whose values may be out of date. They stay readable so the grid keeps showing them
+    // instead of going blank, but are fetched again as if they were missing
+    private readonly stale = new Set<string>()
     private lastTouchedKey: string = ''
 
     constructor (private readonly config: GridConfig = DEFAULT_CONFIG) {}
@@ -36,6 +39,7 @@ export class ChunkCache {
         this.chunks.delete(key)
         this.chunks.set(key, page.data as string[][])
         this.pending.delete(key)
+        this.stale.delete(key)
         this.evict()
     }
 
@@ -113,8 +117,52 @@ export class ChunkCache {
      * @returns An array of chunk requests that need to be sent to the server.
      */
     getNeededChunks (range: ViewportRange, dimensions: [number, number]): ChunkRequest[] {
+        return this.chunksInRange(range, dimensions).filter(
+            (req: ChunkRequest): boolean => (!this.chunks.has(req.key) || this.stale.has(req.key)) && !this.pending.has(req.key)
+        )
+    }
+
+    /**
+     * Discards every loaded chunk that does not cover the given viewport range. Used before marking
+     * the rest stale: an equal size does not mean equal positions (a deleted row shifts every row
+     * after it), so only chunks that are re-requested at once may keep showing old values.
+     * @param range - The visible viewport range whose chunks are kept.
+     * @param dimensions - Tuple of [totalRows, totalCols] for clamping.
+     */
+    dropChunksOutside (range: ViewportRange, dimensions: [number, number]): void {
+        const keep = new Set(this.chunksInRange(range, dimensions).map((req: ChunkRequest): string => req.key))
+        for (const key of [...this.chunks.keys()]) {
+            if (!keep.has(key)) this.deleteChunk(key)
+        }
+    }
+
+    /**
+     * Marks every loaded chunk as out of date and forgets pending requests, so every chunk is
+     * fetched again while its current values stay displayed until the replacement arrives.
+     */
+    markAllStale (): void {
+        for (const key of this.chunks.keys()) {
+            this.stale.add(key)
+        }
+        this.pending.clear()
+    }
+
+    /** Discards every stale chunk, so a failed refresh leaves blank cells rather than old values. */
+    dropStaleChunks (): void {
+        for (const key of [...this.stale]) {
+            this.deleteChunk(key)
+        }
+    }
+
+    /**
+     * Lists the chunks covering the given viewport range, clamped to the variable's dimensions.
+     * @param range - The viewport range to cover.
+     * @param dimensions - Tuple of [totalRows, totalCols] for clamping.
+     * @returns The chunk origins and keys in row-major order.
+     */
+    private chunksInRange (range: ViewportRange, dimensions: [number, number]): ChunkRequest[] {
         const [numRows, numCols] = dimensions
-        const needed: ChunkRequest[] = []
+        const chunks: ChunkRequest[] = []
 
         const startChunkRow = Math.floor(range.startRow / this.config.chunkRows) * this.config.chunkRows
         const endChunkRow = Math.min(Math.floor(range.endRow / this.config.chunkRows) * this.config.chunkRows, numRows - 1)
@@ -123,20 +171,30 @@ export class ChunkCache {
 
         for (let r = startChunkRow; r <= endChunkRow; r += this.config.chunkRows) {
             for (let c = startChunkCol; c <= endChunkCol; c += this.config.chunkCols) {
-                const key = this.chunkKey(r, c)
-                if (!this.chunks.has(key) && !this.pending.has(key)) {
-                    needed.push({ key, startRow: r, startCol: c })
-                }
+                chunks.push({ key: this.chunkKey(r, c), startRow: r, startCol: c })
             }
         }
 
-        return needed
+        return chunks
+    }
+
+    /**
+     * Visits every loaded chunk without changing the LRU order, so sampling the cache for a copy
+     * estimate never decides which chunks are evicted next.
+     * @param visit - Called with each chunk's cells and 0-based origin.
+     */
+    forEachLoadedChunk (visit: (data: ReadonlyArray<readonly string[]>, startRow: number, startCol: number) => void): void {
+        for (const [key, data] of this.chunks) {
+            const [startRow, startCol] = key.split(',').map(Number)
+            visit(data, startRow, startCol)
+        }
     }
 
     /** Clears all cached data and pending requests. */
     clear (): void {
         this.chunks.clear()
         this.pending.clear()
+        this.stale.clear()
         this.lastTouchedKey = ''
     }
 
@@ -153,9 +211,19 @@ export class ChunkCache {
         while (this.chunks.size > this.config.maxChunks) {
             const oldest = this.chunks.keys().next().value
             if (oldest != null) {
-                this.chunks.delete(oldest)
+                this.deleteChunk(oldest)
             }
         }
+    }
+
+    /**
+     * Removes one chunk and its stale mark, and resets the LRU shortcut if it pointed at the chunk.
+     * @param key - The chunk cache key to remove.
+     */
+    private deleteChunk (key: string): void {
+        this.chunks.delete(key)
+        this.stale.delete(key)
+        if (this.lastTouchedKey === key) this.lastTouchedKey = ''
     }
 
     /**

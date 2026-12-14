@@ -34,10 +34,12 @@ export function _getConnectionStatus (): string {
 }
 
 /**
- * Poll for MATLAB to connect to VSCode
+ * Poll for MATLAB to connect to VSCode.
+ * The first MATLAB launch on a CI runner can take over 3 minutes (cold start), so allow up to 8 minutes.
+ * Keep this below the 10 minute mocha suite timeout.
  */
 export async function assertMATLABConnected (): Promise<void> {
-    return await PollingUtils.poll(_getConnectionStatus, CONNECTION_STATUS_LABELS.CONNECTED, 'Expected MATLAB to be connected', 240000)
+    return await PollingUtils.poll(_getConnectionStatus, CONNECTION_STATUS_LABELS.CONNECTED, 'Expected MATLAB to be connected', 480000)
 }
 
 /**

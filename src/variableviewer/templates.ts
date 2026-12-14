@@ -1,6 +1,7 @@
 // Copyright 2026 The MathWorks, Inc.
 
 import * as vscode from 'vscode'
+import { escapeHtml, getHtmlLang, getL10nBundleScriptTag } from '../utils/webviewUtils'
 
 /**
  * Generates the shell HTML for a Variable Viewer webview panel.
@@ -26,11 +27,12 @@ export function getVariableViewerHtml (webview: vscode.Webview, extensionUri: vs
     )
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${getHtmlLang()}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(varName)}</title>
+  ${getL10nBundleScriptTag()}
   <link rel="stylesheet" href="${stylesUri.toString()}">
   <link rel="stylesheet" href="${gridCssUri.toString()}">
   <link rel="stylesheet" href="${unsupportedCssUri.toString()}">
@@ -46,18 +48,4 @@ export function getVariableViewerHtml (webview: vscode.Webview, extensionUri: vs
   <script src="${bundleUri.toString()}"></script>
 </body>
 </html>`
-}
-
-/**
- * Escapes special HTML characters to prevent XSS when embedding variable names in HTML.
- * @param text - The raw string to escape.
- * @returns The escaped string safe for use in HTML attributes and content.
- */
-function escapeHtml (text: string): string {
-    return text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
 }

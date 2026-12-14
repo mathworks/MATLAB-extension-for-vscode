@@ -2,7 +2,7 @@
 
 import { GridViewState, RestoredGridViewState, VariableMetadata, VVWebviewToExt } from '../types'
 import { ColumnLayout } from './ColumnLayout'
-import { SelectionModel } from './SelectionModel'
+import { GridSelectionModel } from './GridSelectionModel'
 
 interface VsCodeApi {
     postMessage: (msg: VVWebviewToExt) => void
@@ -21,7 +21,7 @@ export class ViewStateManager {
 
     constructor (
         private readonly api: VsCodeApi,
-        private readonly selectionModel: SelectionModel,
+        private readonly selectionModel: GridSelectionModel,
         private readonly columnLayout: ColumnLayout,
         private readonly scrollContainer: HTMLElement
     ) {}
@@ -31,7 +31,8 @@ export class ViewStateManager {
      * @param metadata - The current variable metadata, used to tag the saved state with the data class.
      */
     save (metadata: VariableMetadata): void {
-        const selected = this.selectionModel.getSelected()
+        // The whole selection, with its anchor and active cell, so hiding the panel loses nothing
+        const hasActive = this.selectionModel.getActive() != null
         const state: GridViewState = {
             matlabClass: metadata.dataType,
             viewport: {
@@ -39,7 +40,7 @@ export class ViewStateManager {
                     scrollTop: this.scrollContainer.scrollTop,
                     scrollLeft: this.scrollContainer.scrollLeft
                 },
-                selection: selected != null ? { row: selected.row, col: selected.col } : null
+                selection: hasActive ? this.selectionModel.toState() : null
             },
             columnWidths: this.columnLayout.getAdjustments()
         }
@@ -47,10 +48,12 @@ export class ViewStateManager {
     }
 
     /**
-     * Retrieves and validates saved state against the current variable metadata.
-     * A class change discards everything; a selection that no longer fits discards only the viewport.
+     * Retrieves saved state if it belongs to a variable of the same class. A class change discards
+     * everything, because the saved cells would show different data. A selection that no longer fits the
+     * current size is not discarded here: it is clipped when GridSelectionModel.applyState applies it, so
+     * the scroll position also comes back.
      * @param metadata - The current variable metadata to validate against.
-     * @returns The applicable parts of the saved state, or null if nothing applies.
+     * @returns The saved viewport and column widths, or null if nothing applies.
      */
     restore (metadata: VariableMetadata): RestoredGridViewState | null {
         const saved = this.api.getState()
@@ -61,13 +64,8 @@ export class ViewStateManager {
             return null
         }
 
-        const selection = saved.viewport.selection
-        const rows = metadata.size[0] ?? 0
-        const cols = metadata.size[1] ?? 1
-        const selectionFits = selection == null || (selection.row <= rows && selection.col <= cols)
-
         return {
-            viewport: selectionFits ? saved.viewport : null,
+            viewport: saved.viewport,
             columnWidths: saved.columnWidths
         }
     }

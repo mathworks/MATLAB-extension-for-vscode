@@ -1,5 +1,6 @@
 // Copyright 2026 The MathWorks, Inc.
 
+import * as os from 'os'
 import * as vscode from 'vscode'
 import BaseService from '../services/BaseService'
 import { MVM, MatlabMVMConnectionState } from '../commandwindow/MVM'
@@ -15,6 +16,11 @@ import { RendererType, selectRenderer } from './validation'
 import { getVariableViewerHtml } from './templates'
 import TelemetryLogger from '../services/telemetry/TelemetryLogger'
 import { getElementId, hashVariableName, formatDimensions } from './telemetryHelpers'
+import { parseSelectionExpression } from './grid/SelectionExpressionParser'
+import { selectionExpressionErrorMessage } from './SelectionExpressionMessages'
+import { CopyController } from './copy/CopyController'
+import { DEFAULT_CONFIG } from './grid/GridConfig'
+import { WorkspaceRowMenuContext, OPEN_SELECTION_COMMAND } from '../workspacebrowser/types'
 
 const VIEW_TYPE = 'matlabVariableViewer'
 
@@ -23,6 +29,11 @@ const VV_MINIMUM_RELEASE = 'R2023a'
 
 // Dead-man switch: if no server response arrives within this window, post an error
 const REQUEST_TIMEOUT_MS: number = 15000
+
+/** The grid's data-vscode-context, which VS Code passes to a webview/context menu command. */
+interface GridMenuContext {
+    readonly varName: string
+}
 
 /** Cached metadata and renderer classification for an open variable panel, used for banner updates and webview recreation. */
 interface CachedVariableState {
@@ -63,6 +74,12 @@ export default class VariableViewerPanelManager extends BaseService {
     private readonly viewportSizes: Map<string, { width: number, height: number }> = new Map()
 
     /**
+     * Every copy runs here, not in the webviews, so there is only one active copy across all panels
+     * and no copy data is held for each open variable.
+     */
+    private readonly copyController: CopyController
+
+    /**
      * @param extensionContext - The VS Code extension context for resource URI resolution.
      * @param service - The communication bridge to the MATLAB language server.
      * @param mvm - The MATLAB Virtual Machine handle for connection and idle state.
@@ -79,6 +96,12 @@ export default class VariableViewerPanelManager extends BaseService {
         onVariableRenamed: vscode.Event<{ oldName: string, newName: string }>
     ) {
         super()
+
+        this.copyController = new CopyController({
+            sendRequest: request => this.service.sendRequest(request),
+            postToPanel: (name, message) => this.postToPanel(name, message),
+            eol: os.EOL
+        })
 
         this.service.setResponseListener((response: VVServerResponse) => {
             this.handleServerResponse(response)
@@ -100,10 +123,28 @@ export default class VariableViewerPanelManager extends BaseService {
             onVariableRenamed(({ oldName, newName }) => {
                 this.handleVariableRenamed(oldName, newName)
             }),
-            vscode.commands.registerCommand('matlab.openVariableViewer', (context: string | { varName: string }) => {
+            vscode.commands.registerCommand('matlab.openVariableViewer', (context: string | WorkspaceRowMenuContext) => {
+                // From the Workspace browser menu with several rows selected: the browser owns the
+                // selection, so it opens them top to bottom and asks first when there are many
+                if (typeof context !== 'string' && context.wsbMultiSelect === true) {
+                    void vscode.commands.executeCommand(OPEN_SELECTION_COMMAND)
+                    return
+                }
                 const varName = typeof context === 'string' ? context : context.varName
                 this.openVariable(varName)
-            })
+            }),
+            // Grid context menu. The argument is the grid's data-vscode-context
+            vscode.commands.registerCommand('matlab.variableViewer.copy', (context: GridMenuContext) => {
+                this.postToPanel(context.varName, { type: 'copySelection' })
+            }),
+            vscode.commands.registerCommand('matlab.variableViewer.selectAll', (context: GridMenuContext) => {
+                this.postToPanel(context.varName, { type: 'selectAll' })
+            }),
+            // The webview builds the expression from its selection and replies with copyExpression
+            vscode.commands.registerCommand('matlab.variableViewer.copyAsExpression', (context: GridMenuContext) => {
+                this.postToPanel(context.varName, { type: 'copyExpressionSelection' })
+            }),
+            this.copyController
         )
     }
 
@@ -132,7 +173,7 @@ export default class VariableViewerPanelManager extends BaseService {
         }
 
         this.createPanel(varName)
-        this.service.sendRequest({ type: 'QueryVariable', varName })
+        this.queryVariable(varName)
         this.startRequestTimer(varName, 'QueryVariable')
     }
 
@@ -159,14 +200,14 @@ export default class VariableViewerPanelManager extends BaseService {
 
             if (this.pendingRenames.has(varName)) {
                 this.pendingRenames.delete(varName)
-                this.service.sendRequest({ type: 'QueryVariable', varName })
+                this.queryVariable(varName)
                 this.startRequestTimer(varName, 'QueryVariable')
                 continue
             }
 
             const cached = this.variableState.get(varName)
             if (cached == null || cached.metadata.dataType !== summary.className || cached.metadata.size.join('x') !== summary.size) {
-                this.service.sendRequest({ type: 'QueryVariable', varName })
+                this.queryVariable(varName)
                 this.startRequestTimer(varName, 'QueryVariable')
             } else {
                 this.postToPanel(varName, { type: 'dataStale' })
@@ -280,6 +321,13 @@ export default class VariableViewerPanelManager extends BaseService {
                 this.clearRequestTimer(response.varName)
                 this.handleVariableDeleted(response)
                 break
+            // Copy slices go to the copy controller only; they never reach a panel or its cache
+            case 'CopyBlockResponse':
+                this.copyController.onSlice(response.copyId, { startRow: response.startRow, startCol: response.startCol, data: response.data })
+                break
+            case 'CopyBlockError':
+                this.copyController.onSliceError(response.copyId, response.message)
+                break
             case 'Error':
                 this.clearRequestTimer(response.varName)
                 if (this.isVariableNotFoundError(response.message) && !this.pendingRenames.has(response.varName)) {
@@ -349,7 +397,7 @@ export default class VariableViewerPanelManager extends BaseService {
      * @param response - The change notification from the server.
      */
     private handleVariableChanged (response: Extract<VVServerResponse, { type: 'VariableChanged' }>): void {
-        this.service.sendRequest({ type: 'QueryVariable', varName: response.varName })
+        this.queryVariable(response.varName)
         this.startRequestTimer(response.varName, 'QueryVariable')
     }
 
@@ -381,12 +429,7 @@ export default class VariableViewerPanelManager extends BaseService {
                 this.handleWebviewReady(varName)
                 break
             case 'requestPage':
-                this.service.sendRequest({
-                    type: 'QueryPage',
-                    varName: msg.varName,
-                    startRow: msg.startRow + 1,
-                    startCol: msg.startCol + 1
-                })
+                this.queryPage(msg.varName, msg.startRow + 1, msg.startCol + 1)
                 break
             case 'scrolled':
                 this.handleScrollTelemetry(varName, msg.scrollType)
@@ -394,7 +437,53 @@ export default class VariableViewerPanelManager extends BaseService {
             case 'reportViewportSize':
                 this.viewportSizes.set(varName, { width: msg.width, height: msg.height })
                 break
+            case 'openSelectByIndex':
+                void this.openSelectByIndex(varName, msg)
+                break
+            case 'copyCells':
+                this.copyController.copyCells(msg.varName, msg.rows, msg.summary)
+                break
+            case 'startCopy':
+                this.copyController.startCopy(msg.varName, msg.selection, msg.estimatedChars, msg.progress, msg.summary)
+                break
+            case 'copyRefused':
+                this.copyController.refuse(msg.varName, msg.reason, msg.estimatedChars, msg.expression)
+                break
+            case 'cancelCopy':
+                this.copyController.cancelFromPanel(msg.varName)
+                break
+            case 'copyExpression':
+                this.copyController.copyExpression(msg.varName, msg.expression)
+                break
         }
+    }
+
+    /**
+     * Select by index: VS Code's own input box, so the prompt and every
+     * validation message are read by screen readers, Esc cancels, and it works like Go to Line.
+     * Each keystroke is checked with the same parser the webview applies the result with. Only an
+     * accepted expression is sent back; Esc or dismissing sends nothing and changes nothing.
+     * @param varName - The variable whose webview asked.
+     * @param msg - The request, with the pre-filled expression and the size to check against.
+     */
+    private async openSelectByIndex (varName: string, msg: Extract<VVWebviewToExt, { type: 'openSelectByIndex' }>): Promise<void> {
+        const text = await vscode.window.showInputBox({
+            title: vscode.l10n.t('Select by index: {variableName}', { variableName: msg.varName }),
+            prompt: vscode.l10n.t({
+                message: 'Select by index, for example {example}',
+                args: { example: `${msg.varName}([1,3:5],:)` },
+                comment: '{example} is a MATLAB indexing expression and is not translated.'
+            }),
+            value: msg.initialValue,
+            // Selected so that typing replaces the pre-filled expression and arrow keys edit it
+            valueSelection: [0, msg.initialValue.length],
+            validateInput: (input: string): string | null => {
+                const result = parseSelectionExpression(input, msg.varName, msg.numRows, msg.numCols)
+                return result.ok ? null : selectionExpressionErrorMessage(result.error, msg.varName)
+            }
+        })
+        if (text == null) return
+        this.postToPanel(varName, { type: 'selectByIndexAccepted', text })
     }
 
     /**
@@ -412,7 +501,7 @@ export default class VariableViewerPanelManager extends BaseService {
                 preview: cached.preview
             })
         } else {
-            this.service.sendRequest({ type: 'QueryVariable', varName })
+            this.queryVariable(varName)
             this.startRequestTimer(varName, 'QueryVariable')
         }
 
@@ -428,6 +517,7 @@ export default class VariableViewerPanelManager extends BaseService {
      */
     private onMatlabStateChanged (newState: MatlabMVMConnectionState): void {
         if (newState === MatlabMVMConnectionState.DISCONNECTED) {
+            this.copyController.onMatlabDisconnected()
             this.clearAllRequestTimers()
             for (const [, panel] of this.panels) {
                 panel.dispose()
@@ -462,7 +552,7 @@ export default class VariableViewerPanelManager extends BaseService {
             if (cached.rendererType === 'grid') {
                 this.postToPanel(varName, { type: 'dataStale' })
             } else {
-                this.service.sendRequest({ type: 'QueryVariable', varName })
+                this.queryVariable(varName)
                 this.startRequestTimer(varName, 'QueryVariable')
             }
         }
@@ -519,12 +609,12 @@ export default class VariableViewerPanelManager extends BaseService {
      */
     private translateError (varName: string, rawMessage: string): string {
         if (this.isVariableNotFoundError(rawMessage)) {
-            return `The variable '${varName}' does not exist.`
+            return vscode.l10n.t("The variable '{variableName}' does not exist.", { variableName: varName })
         }
         if (rawMessage.toLowerCase().includes('timeout') || rawMessage.toLowerCase().includes('timed out')) {
-            return `The request for '${varName}' timed out.`
+            return vscode.l10n.t("The request for '{variableName}' timed out.", { variableName: varName })
         }
-        return `Unable to retrieve '${varName}'.`
+        return vscode.l10n.t("Unable to retrieve '{variableName}'.", { variableName: varName })
     }
 
     /**
@@ -542,7 +632,14 @@ export default class VariableViewerPanelManager extends BaseService {
                 type: 'error',
                 varName,
                 requestType,
-                message: `No response received for '${varName}' (${requestType}) after ${REQUEST_TIMEOUT_MS / 1000}s`
+                message: vscode.l10n.t(
+                    "No response received for '{variableName}' ({requestType}) after {timeoutSeconds} seconds",
+                    {
+                        variableName: varName,
+                        requestType,
+                        timeoutSeconds: REQUEST_TIMEOUT_MS / 1000
+                    }
+                )
             })
         }, REQUEST_TIMEOUT_MS)
         this.requestTimers.set(varName, timer)
@@ -566,6 +663,26 @@ export default class VariableViewerPanelManager extends BaseService {
             clearTimeout(timer)
         }
         this.requestTimers.clear()
+    }
+
+    /**
+     * Asks MATLAB for a variable's metadata and first page. Every page request goes through this method
+     * or queryPage, so none can leave out the page size.
+     * @param varName - The variable to query.
+     */
+    private queryVariable (varName: string): void {
+        this.service.sendRequest({ type: 'QueryVariable', varName, pageRows: DEFAULT_CONFIG.chunkRows, pageCols: DEFAULT_CONFIG.chunkCols })
+    }
+
+    /**
+     * Asks MATLAB for one page. The page size is the grid's chunk size, so MATLAB's pages always line up
+     * with the webview cache's chunks; MATLAB has no page size of its own.
+     * @param varName - The variable to query.
+     * @param startRow - 1-based first row of the page.
+     * @param startCol - 1-based first column of the page.
+     */
+    private queryPage (varName: string, startRow: number, startCol: number): void {
+        this.service.sendRequest({ type: 'QueryPage', varName, startRow, startCol, pageRows: DEFAULT_CONFIG.chunkRows, pageCols: DEFAULT_CONFIG.chunkCols })
     }
 
     /**

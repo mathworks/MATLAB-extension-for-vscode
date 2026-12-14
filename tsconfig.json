@@ -18,8 +18,12 @@
 	"exclude": [
         "out",
         "server",
+        "live-script-renderer",
 		"node_modules",
 		".vscode-test"
+	],
+	"include": [
+		"src/**/*"
 	],
     "references": [
         { "path": "./server/tsconfig.json" }
