@@ -278,7 +278,7 @@ export default class ExecutionCommandProvider extends BaseService {
         }
 
         const fileName = path.basename(editor.document.fileName);
-        const filePath = editor.document.isUntitled ? fileName : path.basename(editor.document.fileName);
+        const filePath = editor.document.isUntitled ? fileName : editor.document.fileName;
         const text = editor.document.getText();
         const lineRange = sectionData.sectionsTree.find(editor.selection.active.line)?.range;
         const sectionLineRanges = sectionData.sectionRanges.map((section) => [section.range.start.line + 1, section.range.end.line + 1]);
