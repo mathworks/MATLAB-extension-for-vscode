@@ -861,6 +861,55 @@ suite('Variable Viewer Webview — Table Support', () => {
         expect(rowHeaders[2].textContent).to.equal('Charlie')
     })
 
+    // MATLAB sends only the requested page's labels, each with its 1-based position as id (#362)
+    test('a later page of column labels does not replace the names of earlier columns', () => {
+        // Setup
+        const { host } = setupWebview()
+        const metadata: VariableMetadata = { dataType: 'table', size: [3, 50], isSparse: false, isTall: false }
+        const page = (startCol: number, numCols: number): Extract<ExtToVVWebview, { type: 'variableResponse' }> => ({
+            type: 'variableResponse',
+            varName: 'testVar',
+            metadata,
+            columns: { labels: Array.from({ length: numCols }, (_, i) => ({ id: String(startCol + i + 1), name: `Var${startCol + i + 1}` })) },
+            rendererType: 'grid',
+            cells: { data: Array.from({ length: 3 }, () => Array.from({ length: numCols }, () => 'x')), startRow: 0, startCol }
+        })
+        host.handleMessage(page(0, 20))
+
+        // Exercise
+        host.handleMessage(page(20, 20))
+        const colHeaders = document.querySelectorAll('.vv-col-header')
+
+        // Verify
+        expect(colHeaders[0].textContent).to.equal('Var1')
+        expect(colHeaders[1].textContent).to.equal('Var2')
+    })
+
+    // Row names arrive per page too, so a later page of rows must not relabel the first rows
+    test('a later page of row labels does not replace the names of earlier rows', () => {
+        // Setup
+        const { host } = setupWebview()
+        const metadata: VariableMetadata = { dataType: 'table', size: [100, 1], isSparse: false, isTall: false }
+        const page = (startRow: number, numRows: number): Extract<ExtToVVWebview, { type: 'variableResponse' }> => ({
+            type: 'variableResponse',
+            varName: 'testVar',
+            metadata,
+            columns: { labels: [{ id: '1', name: 'A' }] },
+            rows: { labels: Array.from({ length: numRows }, (_, i) => ({ id: String(startRow + i + 1), name: `R${startRow + i + 1}` })) },
+            rendererType: 'grid',
+            cells: { data: Array.from({ length: numRows }, () => ['x']), startRow, startCol: 0 }
+        })
+        host.handleMessage(page(0, 50))
+
+        // Exercise
+        host.handleMessage(page(50, 50))
+        const rowHeaders = document.querySelectorAll('.vv-row-header')
+
+        // Verify
+        expect(rowHeaders[0].textContent).to.equal('R1')
+        expect(rowHeaders[1].textContent).to.equal('R2')
+    })
+
     // Verifies that a long column name widens that column beyond default
     test('long column name widens column beyond minimum', () => {
         // Setup

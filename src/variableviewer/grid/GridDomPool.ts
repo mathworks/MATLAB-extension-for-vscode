@@ -5,7 +5,8 @@ import { ColumnLayout } from './ColumnLayout'
 import { RenderedRange, ViewportModel } from './ViewportModel'
 import { ChunkCache } from './ChunkCache'
 import { SelectionSnapshot } from './GridSelectionModel'
-import { MatlabCellCoord, VariableColumns, VariableRows } from '../types'
+import { MatlabCellCoord } from '../types'
+import { PositionLabels, labelAt } from './PageLabels'
 import { cellDisplayText } from '../copy/CellText'
 
 /** References to the top-level structural DOM elements that form the grid layout. */
@@ -215,8 +216,8 @@ export class GridDomPool {
      * @param pool - The pre-allocated DOM node pool.
      * @param range - The rendered range specifying which rows/cols to display.
      * @param columnLayout - Current column widths and offsets.
-     * @param columns - Column label metadata, or null if none.
-     * @param rows - Row label metadata, or null if none.
+     * @param columns - Column labels indexed by 0-based column.
+     * @param rows - Row labels indexed by 0-based row.
      * @param chunkCache - The data cache to read cell values from.
      * @param selection - This frame's selection snapshot; entries line up with the rendered range.
      * @param viewportModel - Converts rows to content offsets, for placing the active-cell proxy.
@@ -229,8 +230,8 @@ export class GridDomPool {
         pool: CellPool,
         range: RenderedRange,
         columnLayout: ColumnLayout,
-        columns: VariableColumns | null,
-        rows: VariableRows | null,
+        columns: PositionLabels,
+        rows: PositionLabels,
         chunkCache: ChunkCache,
         selection: SelectionSnapshot,
         viewportModel: ViewportModel,
@@ -341,9 +342,9 @@ export class GridDomPool {
     }
 
     /** The accessible name of a cell: unchanged from before multi-selection, so single-cell speech is the same. */
-    private cellLabel (varName: string, rows: VariableRows | null, columns: VariableColumns | null, dataRow: number, dataCol: number, raw: string | null): string {
-        const rowLabel = rows?.labels != null && dataRow < rows.labels.length ? rows.labels[dataRow].name : String(dataRow + 1)
-        const colLabel = columns?.labels != null && dataCol < columns.labels.length ? columns.labels[dataCol].name : String(dataCol + 1)
+    private cellLabel (varName: string, rows: PositionLabels, columns: PositionLabels, dataRow: number, dataCol: number, raw: string | null): string {
+        const rowLabel = labelAt(rows, dataRow)
+        const colLabel = labelAt(columns, dataCol)
         return raw == null
             ? `${varName} row ${rowLabel} column ${colLabel} loading`
             : `${varName} row ${rowLabel} column ${colLabel} value ${raw}`
@@ -366,7 +367,7 @@ export class GridDomPool {
      * (the rows axis is "all"), "active" for the active cell's column. Only full headers report
      * aria-selected, because only they stand for a whole selected column.
      */
-    private renderColHeaders (pool: CellPool, startCol: number, renderedCols: number, columnLayout: ColumnLayout, columns: VariableColumns | null, selection: SelectionSnapshot): void {
+    private renderColHeaders (pool: CellPool, startCol: number, renderedCols: number, columnLayout: ColumnLayout, columns: PositionLabels, selection: SelectionSnapshot): void {
         const active = selection.active
         for (let ci = 0; ci < pool.poolCols; ci++) {
             const header = pool.colHeaders[ci]
@@ -383,7 +384,7 @@ export class GridDomPool {
                 setFullSelected(header, isFull)
                 setWidthIfChanged(header, columnLayout.getWidth(colIdx))
                 if (handle != null) setClassIfChanged(handle, 'vv-col-resize-handle')
-                const text = columns?.labels != null && colIdx < columns.labels.length ? columns.labels[colIdx].name : String(colIdx + 1)
+                const text = labelAt(columns, colIdx)
                 if (label.textContent !== text) label.textContent = text
             } else {
                 setClassIfChanged(header, 'vv-pool-col-header')
@@ -398,7 +399,7 @@ export class GridDomPool {
     }
 
     /** Row headers, with the same selected / full / active rules as column headers. */
-    private renderRowHeaders (pool: CellPool, startRow: number, renderedRows: number, rows: VariableRows | null, selection: SelectionSnapshot): void {
+    private renderRowHeaders (pool: CellPool, startRow: number, renderedRows: number, rows: PositionLabels, selection: SelectionSnapshot): void {
         const active = selection.active
         for (let ri = 0; ri < pool.poolRows; ri++) {
             const header = pool.rowHeaders[ri]
@@ -411,7 +412,7 @@ export class GridDomPool {
                 setAttrIfChanged(header, 'data-row', String(rowIdx + 1))
                 setAttrIfChanged(header, 'aria-rowindex', String(rowIdx + 1))
                 setFullSelected(header, isFull)
-                const text = rows?.labels != null && rowIdx < rows.labels.length ? rows.labels[rowIdx].name : String(rowIdx + 1)
+                const text = labelAt(rows, rowIdx)
                 if (header.textContent !== text) header.textContent = text
             } else {
                 setClassIfChanged(header, 'vv-pool-row-header')
@@ -429,7 +430,7 @@ export class GridDomPool {
      * It sits at the cell's real content position so screen magnifiers that follow focus point at the
      * right place. It uses the cached value if there is one and never fetches data.
      */
-    private renderActiveProxy (scaffold: GridScaffold, range: RenderedRange, columnLayout: ColumnLayout, columns: VariableColumns | null, rows: VariableRows | null, chunkCache: ChunkCache, selection: SelectionSnapshot, viewportModel: ViewportModel, varName: string): void {
+    private renderActiveProxy (scaffold: GridScaffold, range: RenderedRange, columnLayout: ColumnLayout, columns: PositionLabels, rows: PositionLabels, chunkCache: ChunkCache, selection: SelectionSnapshot, viewportModel: ViewportModel, varName: string): void {
         const proxyRow = scaffold.activeProxyRow
         const proxyCell = scaffold.activeProxyCell
         const active = selection.active

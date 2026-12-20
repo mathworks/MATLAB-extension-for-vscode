@@ -1,7 +1,8 @@
 // Copyright 2026 The MathWorks, Inc.
 
-import { ColumnWidthAdjustment, LabelInfo } from '../types'
+import { ColumnWidthAdjustment } from '../types'
 import { GridConfig, DEFAULT_CONFIG } from './GridConfig'
+import { PositionLabels } from './PageLabels'
 
 /**
  * Manages column widths and pixel offsets for the virtual grid.
@@ -20,9 +21,9 @@ export class ColumnLayout {
      * Computes initial column widths based on header label text length, applying a
      * minimum width floor. Rebuilds the offset and total-width caches.
      * @param numCols - Total number of columns in the variable.
-     * @param columnLabels - Optional array of column label info for auto-sizing.
+     * @param columnLabels - Optional column labels indexed by 0-based column, for auto-sizing.
      */
-    computeWidths (numCols: number, columnLabels?: readonly LabelInfo[]): void {
+    computeWidths (numCols: number, columnLabels?: PositionLabels): void {
         this.colWidths = []
         this.colOffsets = []
         this.adjustments.clear()
@@ -30,8 +31,9 @@ export class ColumnLayout {
 
         for (let c = 0; c < numCols; c++) {
             let width = this.config.minColWidth
-            if (columnLabels != null && c < columnLabels.length) {
-                const headerWidth = columnLabels[c].name.length * this.config.charWidth + this.config.headerPadding
+            const label = columnLabels?.[c]
+            if (label != null) {
+                const headerWidth = label.name.length * this.config.charWidth + this.config.headerPadding
                 width = Math.max(this.config.minColWidth, headerWidth)
             }
             this.colWidths.push(width)

@@ -1,6 +1,6 @@
 // Copyright 2026 The MathWorks, Inc.
 
-import { ContentRenderer, VariableMetadata, VariableColumns, VariableRows, ExtToVVWebview, VVWebviewToExt, GridViewState, GridViewportState, RestoredGridViewState, ColumnWidthAdjustment, MatlabCellCoord, MatlabRenderedAxis, MatlabRenderedWindow } from './types'
+import { ContentRenderer, VariableMetadata, LabelInfo, ExtToVVWebview, VVWebviewToExt, GridViewState, GridViewportState, RestoredGridViewState, ColumnWidthAdjustment, MatlabCellCoord, MatlabRenderedAxis, MatlabRenderedWindow } from './types'
 import { DEFAULT_CONFIG } from './grid/GridConfig'
 import { ColumnLayout } from './grid/ColumnLayout'
 import { ViewportModel, RenderedRange, ViewportRange } from './grid/ViewportModel'
@@ -10,6 +10,7 @@ import { GridSelectionModel, GestureTarget } from './grid/GridSelectionModel'
 import { SelectionInput, ModifierState, bindingsForUserAgent } from './grid/SelectionInput'
 import { PointerDragSession } from './grid/PointerDragSession'
 import { DragAutoScroller, DragAxes } from './grid/DragAutoScroller'
+import { mergePageLabels } from './grid/PageLabels'
 import { SelectionAnnouncer } from './grid/SelectionAnnouncer'
 import { SelectionText, VariableKind, formatStatusText, formatFullExpression, formatSpokenSelection, formatCellLabel, formatSelectionDescription } from './grid/SelectionFormatter'
 import { parseSelectionExpression } from './grid/SelectionExpressionParser'
@@ -113,8 +114,9 @@ export class GridRenderer implements ContentRenderer {
     private pool: CellPool | null = null
 
     private metadata: VariableMetadata | null = null
-    private columns: VariableColumns | null = null
-    private rows: VariableRows | null = null
+    // Indexed by position in the whole variable: each response carries only its page's labels
+    private columnLabels: Array<LabelInfo | undefined> = []
+    private rowLabels: Array<LabelInfo | undefined> = []
     private cachedScrollTop: number = 0
     private cachedScrollLeft: number = 0
     private rafId: number | null = null
@@ -385,13 +387,18 @@ export class GridRenderer implements ContentRenderer {
     private onVariableResponse (msg: Extract<ExtToVVWebview, { type: 'variableResponse' }>): void {
         const prevMetadata = this.metadata
         this.metadata = msg.metadata
-        this.columns = msg.columns ?? null
-        this.rows = msg.rows ?? null
 
         const structureChanged = prevMetadata == null ||
             msg.metadata.dataType !== prevMetadata.dataType ||
             msg.metadata.size[0] !== prevMetadata.size[0] ||
             msg.metadata.size[1] !== prevMetadata.size[1]
+
+        if (structureChanged) {
+            this.columnLabels = []
+            this.rowLabels = []
+        }
+        mergePageLabels(this.columnLabels, msg.columns?.labels, msg.cells?.startCol ?? 0)
+        mergePageLabels(this.rowLabels, msg.rows?.labels, msg.cells?.startRow ?? 0)
 
         const gridMissing = this.scaffold == null ||
             this.gridWrap == null ||
@@ -542,7 +549,7 @@ export class GridRenderer implements ContentRenderer {
         if (this.gridWrap == null || this.gridOuter == null || this.colHeaderBar == null || this.rowHeaderCol == null || this.corner == null || this.metadata == null) return
 
         const [numRows, numCols] = this.getGridDimensions()
-        this.columnLayout.computeWidths(numCols, this.columns?.labels)
+        this.columnLayout.computeWidths(numCols, this.columnLabels)
         this.viewportModel.setDimensions(numRows, numCols)
         this.selectionModel.setDimensions(numRows, numCols)
 
@@ -595,7 +602,7 @@ export class GridRenderer implements ContentRenderer {
 
         this.domPool.render(
             this.pool, range, this.columnLayout,
-            this.columns, this.rows,
+            this.columnLabels, this.rowLabels,
             this.chunkCache, snapshot, this.viewportModel,
             scrollTop, scrollLeft, this.scaffold,
             this.varName
