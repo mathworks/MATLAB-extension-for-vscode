@@ -91,9 +91,16 @@
         {
             "previousLineText": ".*(?<!\\.\\.\\.)$",
             "beforeText": "\\.\\.\\.\\s*$",
-            "afterText": "^\\s*$",
+            "afterText": "^\\s*[)\\]}]*\\s*$",
             "action": {
                 "indent": "indent"
+            }
+        },
+        {
+            "previousLineText": "^(?!\\s*(?:%|(?:for|parfor|spmd|if|elseif|while|switch|case|otherwise|try|catch|function|classdef|properties|methods|events|enumeration|arguments)\\b)).*\\.\\.\\.\\s*$",
+            "beforeText": "^(?!.*\\.\\.\\.\\s*$).*\\S",
+            "action": {
+                "indent": "outdent"
             }
         },
         {
