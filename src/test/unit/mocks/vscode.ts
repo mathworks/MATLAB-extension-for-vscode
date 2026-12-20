@@ -150,6 +150,7 @@ export const env = {
 export const l10n = mockL10n
 
 export const window = {
+    activeTextEditor: undefined as import('vscode').TextEditor | undefined,
     showWarningMessage: async (_msg: string) => undefined,
     showErrorMessage: async (_msg: string) => undefined,
     showInformationMessage: async (_msg: string) => undefined,
